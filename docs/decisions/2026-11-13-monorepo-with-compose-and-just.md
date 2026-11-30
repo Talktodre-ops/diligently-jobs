@@ -42,3 +42,9 @@ large, permanent maintenance cost for no build-time win at this size.
 The API contract is held by `docs/api.md`, the backend integration tests and
 the browser tests, not by a shared type package. If drift becomes a problem,
 generate TypeScript types from the Rust handlers rather than adopting Bazel.
+
+## Update 2026-11-30
+
+The desktop app (`diligent/`) was archived on the `desktop-app-archive`
+branch. It authenticated with a shared bearer token, which the backend no
+longer accepts, and the web app replaced it.
