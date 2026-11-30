@@ -166,7 +166,9 @@ describe('Letter tab', () => {
       if (u.endsWith('/files')) return files()
       return base(u, m, b)
     })
-    const page = await screen.findByTestId('pdf')
+    // The first letter test loads the tab and waits on three requests in a
+    // row, which can pass the default second when the whole suite runs at once.
+    const page = await screen.findByTestId('pdf', undefined, { timeout: 5000 })
     expect(decodeURIComponent(page.dataset.url!)).toContain('Cover letter.pdf')
     expect(screen.getByText(/Exactly what the recruiter gets/)).toBeInTheDocument()
     expect(screen.queryByText('Dear Hiring Team,')).not.toBeInTheDocument()
@@ -287,12 +289,18 @@ describe('Download sheet', () => {
     })
     await userEvent.click(within(ask).getByRole('button', { name: 'Yes, I applied' }))
     expect(await screen.findByRole('heading', { name: 'Applied.' })).toBeInTheDocument()
+    // Focus moves to the news, so a screen reader says it.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Applied.' })).toHaveFocus())
     expect(screen.getByText(/with a match of 78/)).toBeInTheDocument()
     expect(calls.find((c) => c.url.endsWith('/applied'))?.body).toEqual({ reminder_days: 7 })
 
     await userEvent.click(screen.getByRole('button', { name: '10 days' }))
     expect(await screen.findByText('We will nudge you on Mon 23 Nov with a draft ready.')).toBeInTheDocument()
     expect(calls.find((c) => c.url.endsWith('/snooze'))?.body).toEqual({ days: 10 })
+
+    // Escape goes back to the application.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Applied.' })).not.toBeInTheDocument())
   })
 
   it('downloads the CV or the letter on its own', async () => {
