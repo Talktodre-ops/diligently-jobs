@@ -2,6 +2,7 @@
 // (tailoring, suggestions, questions). Shapes follow docs/api.md and backend/src/routes/{workspace,review,gaps}.rs.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
+import { pollUntil } from '../../api/poll'
 import type { Job } from '../../api/types'
 
 export type StepStatus = 'pending' | 'running' | 'done' | 'skipped' | 'failed'
@@ -113,7 +114,7 @@ export function usePipelineJob(jobId: string | null | undefined) {
     queryKey: keys.job(jobId ?? ''),
     queryFn: () => api.get<PipelineJob>(`/v1/jobs/${jobId}`),
     enabled: !!jobId,
-    refetchInterval: (q) => (isFinished(q.state.data?.status) ? false : 1500),
+    refetchInterval: pollUntil<PipelineJob>((d) => isFinished(d?.status)),
   })
 }
 

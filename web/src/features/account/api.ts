@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, isApiError } from '../../api/client'
+import { pollUntil } from '../../api/poll'
 import type { Profile, User } from '../../api/types'
 import { meKey, profileKey } from '../../auth/session'
+import { masterKey } from '../onboarding/api'
 
 type Nested = 'notifications' | 'reminders' | 'writing'
 export type ProfilePatch = Partial<Omit<Profile, 'updated_at' | 'onboarding_step' | Nested>> & {
@@ -93,7 +95,9 @@ export type ResumeDoc = {
 }
 export type MasterCv = { id: string; doc: ResumeDoc; issues: { path: string; message: string }[]; updated_at: string }
 
-export const masterKey = ['master-cv'] as const
+// One cache entry for the master CV, shared with onboarding, so replacing it
+// in either place refreshes both.
+export { masterKey }
 
 export function useMasterCv() {
   return useQuery({
@@ -132,7 +136,7 @@ export function useUploadStatus(id: string | null) {
       if (upload.status === 'done') void qc.invalidateQueries({ queryKey: masterKey })
       return upload
     },
-    refetchInterval: (q) => (q.state.data && (q.state.data.status === 'done' || q.state.data.status === 'failed') ? false : 1500),
+    refetchInterval: pollUntil<Upload>((d) => d?.status === 'done' || d?.status === 'failed'),
   })
 }
 

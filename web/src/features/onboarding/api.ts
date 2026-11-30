@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from '../../api/client'
+import { pollUntil } from '../../api/poll'
 import type { OnboardingStep, Profile } from '../../api/types'
 import { profileKey } from '../../auth/session'
 
@@ -120,7 +121,7 @@ export function useUpload(id: string | null) {
     queryKey: uploadKey(id ?? 'none'),
     enabled: !!id,
     queryFn: async () => (await api.get<{ upload: Upload }>(`/v1/cv/uploads/${id}`)).upload,
-    refetchInterval: (q) => (q.state.data && (q.state.data.status === 'done' || q.state.data.status === 'failed') ? false : 1500),
+    refetchInterval: pollUntil<Upload>((d) => d?.status === 'done' || d?.status === 'failed'),
   })
 }
 
