@@ -2,14 +2,14 @@
 # Run the API on 127.0.0.1:8787 against the local test services only (never
 # the database or bucket in backend/.env). Uses a database `diligently_dev`
 # and a bucket `diligently-dev`, created if missing. AI keys are read from
-# KEYS_ENV_FILE (default: the desktop app's env file) without printing them.
+# KEYS_ENV_FILE (default: backend/.env) without printing them.
 #
 #   scripts/dev-local.sh              start (foreground), log to stdout
 #   DEV_RESET=1 scripts/dev-local.sh  drop and recreate diligently_dev first
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BACKEND="$PWD"
-KEYS_ENV_FILE="${KEYS_ENV_FILE:-$BACKEND/../diligent/src-tauri/.env}"
+KEYS_ENV_FILE="${KEYS_ENV_FILE:-$BACKEND/.env}"
 
 scripts/test-services.sh up >/dev/null
 if [ "${DEV_RESET:-0}" = "1" ]; then

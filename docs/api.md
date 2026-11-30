@@ -208,6 +208,19 @@ accepted or edited) and `score.pending` the ones not looked at yet.
 and falls back as originals are kept. `research` and `letter` are null until
 they exist.
 
+Applications carried over from the desktop app have no base CV:
+`application.legacy` is true, and `cv`, `files`, `rewrites` and `render`
+answer `409 legacy_application`. `application.retailored_to` is the id of the
+application made from it, or null.
+
+| Method and path | Body | Response |
+|---|---|---|
+| `POST /v1/applications/{id}/tailor-again` | `{}` | `202 { application_id, job_id, progress }` for a new application from the saved posting; `200 { application_id }` when one was already made |
+
+It uses the saved job text when it has at least 200 characters, else the saved
+link. Errors: `409 already_tailored` for an application made in the web app,
+`422 no_saved_posting` when there is neither, and the usual plan limit.
+
 ## Review
 
 | Method and path | Body | Response |
@@ -250,7 +263,7 @@ does not yield a usable bullet, `note` says what to add.
 A letter is `{ id, application_id, body, doc, tone, r2_pdf_key, r2_docx_key, generated_at }`;
 `doc.paragraphs` holds the body.
 
-## CV preview, Send and Documents
+## CV preview, Download and Documents
 
 | Method and path | Body | Response |
 |---|---|---|
@@ -263,7 +276,7 @@ File URLs are presigned and last ten minutes; fetch them fresh before showing a
 download or share sheet. `up_to_date: false` means decisions changed since the
 last render. The Page view is the PDF from `pdf_url`.
 
-## Tracking (Send confirm, Jobs, Follow-up)
+## Tracking (Did you apply, Jobs, Follow-up)
 
 | Method and path | Body | Response |
 |---|---|---|
@@ -335,6 +348,10 @@ sign-in, account deleted. Times are in the user's `time_zone`, for example
 
 ## Scheduled and triggered emails
 
+- **Welcome** (once per account): when the address is confirmed, by code or
+  link, or when a Google account is created.
+- **First CV ready** (once per account): when the first tailoring run
+  finishes, with the company, role and a link to the application.
 - **Monday summary** (`notifications.weekly_summary`): on Monday at
   `send_hour` in the user's zone, at most once per local Monday, verified users
   only. Lists reminders due in the next 7 days, applications tailored but not

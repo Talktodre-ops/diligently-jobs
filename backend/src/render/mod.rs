@@ -93,7 +93,8 @@ pub fn parse_cover_letter_doc(value: &serde_json::Value) -> anyhow::Result<Cover
     Ok(serde_json::from_value(value.clone())?)
 }
 
-/// Mirror of the desktop's CVSection shape (see diligent/src/types/job.type.ts).
+/// Mirror of the desktop app's CVSection shape (archived on the
+/// desktop-app-archive branch, diligent/src/types/job.type.ts).
 /// The frontend stores an `id` per section but we don't render it.
 #[derive(Debug, Deserialize)]
 pub struct CvSection {
