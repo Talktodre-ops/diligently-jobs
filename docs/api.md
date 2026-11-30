@@ -284,6 +284,7 @@ last render. The Page view is the PDF from `pdf_url`.
 | `PATCH /v1/applications/{id}/stage` | `{ stage }`: `saved`, `applied`, `interviewing`, `offer`, `closed` | `{ application_id, stage }` |
 | `GET /v1/applications?stage=applied` | | list of applications |
 | `GET /v1/applications/stages` | | `{ stages: { saved: 2, applied: 5, ... } }` |
+| `GET /v1/applications/board?limit=` | `limit` 1 to 500, default 500 | `[{ id, company, role, status, stage, submitted_at, created_at, updated_at, score }]`, newest change first; `score` is the match the workspace shows, null before the first score |
 | `GET /v1/applications/{id}/follow-ups` | | `{ drafts: { email, linkedin }, reminder }` |
 | `POST /v1/applications/{id}/follow-ups` *verified* | `{ channel: "email" or "linkedin" }` | `{ draft: { id, channel, subject, body, created_at } }` |
 | `POST /v1/reminders/{id}/snooze` | `{ days }` (1 to 14) | `{ reminder }` |

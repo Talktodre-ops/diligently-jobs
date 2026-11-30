@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Icon'
 import { Notice } from '../../ui/Notice'
 import { PageState } from '../../ui/PageState'
 import {
-  ago, monogram, STAGES, useApplications, useDueFollowUps, useMatchScore, useSetStage,
+  ago, monogram, STAGES, useApplications, useDueFollowUps, useSetStage,
   type Stage, type TrackedApp,
 } from './api'
 import s from './JobsPage.module.css'
@@ -22,7 +22,6 @@ function sentLine(a: TrackedApp) {
 }
 
 export function JobCard({ app, dueFollowUp, onMove, moving }: { app: TrackedApp; dueFollowUp: boolean; onMove: (stage: Stage) => void; moving: boolean }) {
-  const score = useMatchScore(app.id, app.status !== 'failed')
   const name = app.company || 'Untitled job'
   return (
     <li className={s.card}>
@@ -32,8 +31,8 @@ export function JobCard({ app, dueFollowUp, onMove, moving }: { app: TrackedApp;
           <span className={s.company}>{name}</span>
           <span className={s.role}>{app.role || 'Role not read yet'}</span>
         </span>
-        {score.data != null && (
-          <span className={s.score}><strong>{score.data}</strong><span>match</span></span>
+        {app.status !== 'failed' && app.score != null && (
+          <span className={s.score}><strong>{app.score}</strong><span>match</span></span>
         )}
       </Link>
       <div className={s.meta}>
