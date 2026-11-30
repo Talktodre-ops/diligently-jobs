@@ -268,3 +268,37 @@ async fn a_zero_score_is_asked_again_and_never_stored() {
         "a score of 0 is never stored"
     );
 }
+
+#[tokio::test]
+async fn a_cv_left_unchanged_keeps_its_score() {
+    let app = TestApp::spawn().await;
+    let c = ready_user(&app, "ada@example.com").await;
+    answer_everything(&app);
+    app.ai
+        .answer("rewrites", json!({ "summary": null, "rewrites": [] }));
+    let res = c
+        .post(
+            "/v1/applications/start",
+            json!({ "jd_text": JD, "research": false, "letter": false }),
+        )
+        .await;
+    let app_id = res.body["application_id"].as_str().unwrap().to_string();
+    app.drain_jobs().await;
+
+    let scores: Vec<(String, i32)> = sqlx::query_as(
+        "select kind, score from ats_scores where application_id = $1::uuid order by kind",
+    )
+    .bind(&app_id)
+    .fetch_all(&app.state.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        scores,
+        vec![("before".to_string(), 72), ("projected".to_string(), 72)]
+    );
+    assert_eq!(
+        app.ai.calls("ats_score"),
+        1,
+        "the same CV is not scored twice"
+    );
+}
