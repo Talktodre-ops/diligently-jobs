@@ -74,8 +74,16 @@ pub fn clean(s: &str) -> String {
     t.trim().to_string()
 }
 
-/// Numbers (digits, with . and , inside) that appear in a text.
+/// Numbers that appear in a text: digits (with . and , inside), then numbers
+/// written in words, as digits ("twelve" is "12", "a dozen" is "12",
+/// "thousands of" is "1000"), so either spelling matches the other.
 pub fn numbers_in(s: &str) -> Vec<String> {
+    let mut out = digit_numbers_in(s);
+    out.extend(word_numbers_in(s).into_iter().map(|n| n.to_string()));
+    out
+}
+
+fn digit_numbers_in(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let chars: Vec<char> = s.chars().collect();
@@ -94,6 +102,93 @@ pub fn numbers_in(s: &str) -> Vec<String> {
     if !cur.is_empty() {
         out.push(cur);
     }
+    out
+}
+
+enum NumberWord {
+    /// zero to ninety.
+    Small(u64),
+    /// hundred, thousand, million, billion; a dozen counts as twelve.
+    Scale(u64),
+    /// hundreds, thousands, millions, billions: a vague amount, still a claim.
+    Many(u64),
+}
+
+fn number_word(w: &str) -> Option<NumberWord> {
+    use NumberWord::*;
+    const SMALL: &str = "zero one two three four five six seven eight nine ten eleven twelve \
+        thirteen fourteen fifteen sixteen seventeen eighteen nineteen";
+    const TENS: &str = "twenty thirty forty fifty sixty seventy eighty ninety";
+    if let Some(i) = SMALL.split(' ').position(|x| x == w) {
+        return Some(Small(i as u64));
+    }
+    if let Some(i) = TENS.split(' ').position(|x| x == w) {
+        return Some(Small(20 + 10 * i as u64));
+    }
+    Some(match w {
+        "dozen" => Scale(12),
+        "hundred" => Scale(100),
+        "thousand" => Scale(1_000),
+        "million" => Scale(1_000_000),
+        "billion" => Scale(1_000_000_000),
+        "dozens" => Many(12),
+        "hundreds" => Many(100),
+        "thousands" => Many(1_000),
+        "millions" => Many(1_000_000),
+        "billions" => Many(1_000_000_000),
+        _ => return None,
+    })
+}
+
+/// Numbers written in words. A lone "one" is left out: it is usually not a
+/// count ("one of the first", "one-on-one").
+fn word_numbers_in(s: &str) -> Vec<u64> {
+    let lower = s.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut out = Vec::new();
+    let (mut total, mut current, mut used) = (0u64, 0u64, 0usize);
+    let mut flush = |total: &mut u64, current: &mut u64, used: &mut usize| {
+        let lone_one = *used == 1 && *total == 0 && *current == 1;
+        if *used > 0 && !lone_one {
+            out.push(total.saturating_add(*current));
+        }
+        (*total, *current, *used) = (0, 0, 0);
+    };
+    for (i, w) in words.iter().enumerate() {
+        let next_is_number = words.get(i + 1).is_some_and(|n| number_word(n).is_some());
+        match number_word(w) {
+            Some(NumberWord::Small(n)) => {
+                // "two three" is two numbers; "twenty five" is one.
+                if used > 0 && current % 100 != 0 && !(current % 10 == 0 && n < 10) {
+                    flush(&mut total, &mut current, &mut used);
+                }
+                current += n;
+                used += 1;
+            }
+            Some(NumberWord::Scale(n)) => {
+                if n >= 1_000 {
+                    total = total.saturating_add(current.max(1).saturating_mul(n));
+                    current = 0;
+                } else {
+                    current = current.max(1).saturating_mul(n);
+                }
+                used += 1;
+            }
+            Some(NumberWord::Many(n)) => {
+                flush(&mut total, &mut current, &mut used);
+                (current, used) = (n, 1);
+                flush(&mut total, &mut current, &mut used);
+            }
+            // "a hundred", "one hundred and five".
+            None if (*w == "a" || *w == "an") && used == 0 && next_is_number => {}
+            None if *w == "and" && used > 0 && next_is_number => {}
+            None => flush(&mut total, &mut current, &mut used),
+        }
+    }
+    flush(&mut total, &mut current, &mut used);
     out
 }
 
@@ -284,6 +379,60 @@ mod tests {
             numbers_in("v2.5 for 3 teams, 1,000 users."),
             vec!["2.5", "3", "1000"]
         );
+    }
+
+    #[test]
+    fn number_guard_reads_numbers_written_in_words() {
+        // Invented in words: caught.
+        assert!(!invents_no_numbers(
+            "Led the platform team",
+            "Led a team of twelve"
+        ));
+        assert!(!invents_no_numbers(
+            "Built the billing API",
+            "Built an API for thousands of shops"
+        ));
+        assert!(!invents_no_numbers(
+            "Cut costs by 30%",
+            "Cut costs by forty percent"
+        ));
+        // The same number in either spelling: allowed.
+        assert!(invents_no_numbers(
+            "Led 12 engineers",
+            "Led twelve engineers"
+        ));
+        assert!(invents_no_numbers(
+            "Managed five people",
+            "Managed 5 people"
+        ));
+        assert!(invents_no_numbers(
+            "Mentored a dozen interns",
+            "Mentored 12 interns"
+        ));
+        assert!(invents_no_numbers(
+            "Served 250,000 users",
+            "Served two hundred and fifty thousand users"
+        ));
+        // Words that only look like numbers, and a lone "one".
+        assert!(invents_no_numbers(
+            "Ran the on-call rota",
+            "Often the one person who ran on-call, with someone from ops"
+        ));
+    }
+
+    #[test]
+    fn number_words_combine_into_one_value() {
+        assert_eq!(word_numbers_in("twenty-five"), vec![25]);
+        assert_eq!(word_numbers_in("a hundred and five"), vec![105]);
+        assert_eq!(word_numbers_in("1.5 million"), vec![1_000_000]);
+        assert_eq!(
+            word_numbers_in("three million two hundred thousand"),
+            vec![3_200_000]
+        );
+        assert_eq!(word_numbers_in("two three"), vec![2, 3]);
+        assert_eq!(word_numbers_in("one hundred"), vec![100]);
+        assert_eq!(word_numbers_in("one team, zero downtime"), vec![0]);
+        assert_eq!(word_numbers_in("hundreds of thousands"), vec![100, 1_000]);
     }
 
     #[test]
