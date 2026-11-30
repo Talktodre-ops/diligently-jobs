@@ -1,10 +1,15 @@
 ---
 date: 2026-11-12
-status: accepted
+status: superseded
 tags: [ai, product, trust]
 ---
 
 # Nothing reaches a tailored CV without the user's decision, and AI never invents numbers
+
+> Superseded in part on 2026-11-30 by
+> [[2026-11-30-suggestions-count-until-you-keep-the-original]]: suggested
+> rewrites and the summary now count until the user keeps the original. The
+> rule against invented numbers below still holds.
 
 ## Context
 
