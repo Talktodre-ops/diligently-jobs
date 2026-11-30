@@ -38,7 +38,7 @@ Branch on `code`; show `message`; `field` names the input when there is one.
 | 410 | `code_expired` | The verification code expired, was used up, or was never sent |
 | 413 | `too_large` | JSON body over 1 MiB |
 | 422 | `invalid_input` (with `field`), `token_invalid`, `no_master_cv`, `plan_limit_reached`, `ai_declined`, `link_unreadable`, `no_letter`, `no_summary`, `no_suggestion`, `company_unknown`, `nothing_found` | Understood but cannot be done |
-| 429 | `rate_limited` | Slow down; see `Retry-After` |
+| 429 | `rate_limited`, `too_many_jobs` | Slow down; see `Retry-After`. `too_many_jobs`: 20 jobs are already queued or running for this user |
 | 503 | `ai_unavailable`, `ai_failed`, `web_failed`, `timeout` | A dependency is down or paused; try again |
 
 **Polling.** Long work runs as a background job. The response carries a
