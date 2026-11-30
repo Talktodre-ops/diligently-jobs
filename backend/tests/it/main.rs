@@ -44,4 +44,5 @@ mod upload;
 mod usage;
 mod verify_code;
 mod welcome_email;
+mod worker;
 mod writing_prefs;

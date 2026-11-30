@@ -14,6 +14,8 @@ pub struct Config {
     pub r2: R2Config,
     pub web: WebConfig,
     pub limits: crate::usage::LimitsConfig,
+    /// How the background job workers run (JOB_WORKERS).
+    pub jobs: crate::jobs::JobsConfig,
     /// Google sign-in. None when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
     /// are both unset, which turns the feature off.
     pub google: Option<GoogleConfig>,
@@ -186,6 +188,7 @@ impl Config {
             r2,
             web,
             limits: crate::usage::LimitsConfig::from_env()?,
+            jobs: crate::jobs::JobsConfig::from_env()?,
             google: GoogleConfig::from_env()?,
             support_email: match optional_env("SUPPORT_EMAIL") {
                 None => None,

@@ -31,6 +31,7 @@ fn tectonic_bin() -> String {
 pub async fn probe_tectonic() -> Result<String> {
     let bin = tectonic_bin();
     let output = Command::new(&bin)
+        .kill_on_drop(true)
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -379,6 +380,7 @@ pub async fn render_tex(tex_source: &str) -> Result<Vec<u8>> {
 
     let bin = tectonic_bin();
     let output = Command::new(&bin)
+        .kill_on_drop(true)
         .arg("--outdir")
         .arg(tmp.path())
         .arg("--chatter=minimal")

@@ -133,6 +133,7 @@ impl TestApp {
                 trust_proxy: false,
             },
             limits: diligently_api::usage::LimitsConfig::default(),
+            jobs: diligently_api::jobs::JobsConfig::default(),
             google: None,
             support_email: None,
         };
