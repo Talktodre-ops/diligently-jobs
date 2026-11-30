@@ -112,13 +112,24 @@ async fn one_user_cannot_hammer_the_model() {
 }
 
 #[tokio::test]
-async fn failed_calls_record_no_usage_and_map_to_clear_codes() {
+async fn failed_calls_are_recorded_at_what_they_cost_and_map_to_clear_codes() {
+    use diligently_api::ai::{LlmError, Usage};
     let app = TestApp::spawn().await;
     let (_, uid) = user(&app).await;
+
+    // Declined after the model read the prompt: billed, so it is counted.
     app.ai.fail(
         "probe",
-        diligently_api::ai::LlmError::Refused {
-            category: Some("cyber".into()),
+        LlmError::Billed {
+            model: "claude-sonnet-5-5".into(),
+            usage: Usage {
+                input_tokens: 10_000,
+                output_tokens: 2_000,
+                ..Usage::default()
+            },
+            source: Box::new(LlmError::Refused {
+                category: Some("cyber".into()),
+            }),
         },
     );
     let err = usage::call(&app.state, uid, None, req()).await.unwrap_err();
@@ -132,11 +143,39 @@ async fn failed_calls_record_no_usage_and_map_to_clear_codes() {
         ),
         "{err:?}"
     );
-    let n: i64 = sqlx::query_scalar("select count(*) from ai_usage")
-        .fetch_one(&app.state.db)
-        .await
-        .unwrap();
-    assert_eq!(n, 0);
+
+    // The provider never answered: recorded at no cost.
+    app.ai
+        .fail("probe", LlmError::Upstream("overloaded".into()));
+    let err = usage::call(&app.state, uid, None, req()).await.unwrap_err();
+    assert!(
+        matches!(
+            err,
+            AppError::Unavailable {
+                code: "ai_failed",
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+
+    let rows: Vec<(String, i64, Option<String>)> =
+        sqlx::query_as("select model, cost_micros, error from ai_usage order by created_at")
+            .fetch_all(&app.state.db)
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].0, "claude-sonnet-5-5");
+    assert_eq!(rows[0].1, 40_000, "billed at Sonnet rates");
+    assert!(rows[0].2.as_deref().unwrap().contains("declined"));
+    assert_eq!(rows[1].1, 0);
+    assert!(rows[1].2.as_deref().unwrap().contains("overloaded"));
+
+    // Billed failures count toward the platform's daily spend.
+    assert_eq!(
+        usage::platform_spend_today(&app.state.db).await.unwrap(),
+        40_000
+    );
 }
 
 #[tokio::test]
@@ -169,6 +208,10 @@ async fn usage_endpoint_and_monthly_allowance() {
             ..
         }
     ));
+    // Creating one directly is held to the same allowance.
+    let direct = c.post("/v1/applications", json!({ "jd_raw": "JD" })).await;
+    assert_eq!(direct.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(direct.body["error"]["code"], "plan_limit_reached");
     // Last month's applications do not count.
     sqlx::query("update applications set created_at = now() - interval '40 days'")
         .execute(&app.state.db)

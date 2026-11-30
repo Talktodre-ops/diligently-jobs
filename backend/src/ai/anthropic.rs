@@ -245,7 +245,12 @@ impl Llm for AnthropicLlm {
                                 ok = out.is_ok(),
                                 "ai call"
                             );
-                            return out;
+                            // A 200 is billed even when the answer is unusable.
+                            return out.map_err(|e| LlmError::Billed {
+                                model: served_by.to_string(),
+                                usage: usage_of(&json),
+                                source: Box::new(e),
+                            });
                         }
                         // The error body names the problem and never echoes our key.
                         last_err =

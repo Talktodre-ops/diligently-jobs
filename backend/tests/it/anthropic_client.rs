@@ -13,10 +13,13 @@ use diligently_api::ai::anthropic::{AnthropicConfig, AnthropicLlm};
 use diligently_api::ai::{Llm, LlmError, LlmRequest};
 use serde_json::{json, Value};
 
+const CUT_OFF: u16 = 1200;
+
 #[derive(Clone, Default)]
 struct Mock {
     calls: Arc<AtomicUsize>,
-    /// Status to return for each call in order; afterwards 200.
+    /// Status to return for each call in order; afterwards 200. `CUT_OFF`
+    /// answers 200 with output that stopped at max_tokens.
     script: Arc<Mutex<Vec<u16>>>,
     seen: Arc<Mutex<Vec<(HeaderMap, Value)>>>,
 }
@@ -38,6 +41,18 @@ async fn serve(mock: Mock) -> String {
                         s.remove(0)
                     }
                 };
+                if next == CUT_OFF {
+                    return (
+                        StatusCode::OK,
+                        axum::Json(json!({
+                            "model": "claude-sonnet-5-5",
+                            "stop_reason": "max_tokens",
+                            "content": [{ "type": "text", "text": "{\"ok\":" }],
+                            "usage": { "input_tokens": 900, "output_tokens": 256 }
+                        })),
+                    )
+                        .into_response();
+                }
                 if next == 200 {
                     return (
                         StatusCode::OK,
@@ -138,4 +153,18 @@ async fn persistent_overload_gives_up_after_bounded_attempts() {
     let err = client(base).complete(req()).await.unwrap_err();
     assert!(matches!(err, LlmError::Upstream(_)));
     assert_eq!(mock.calls.load(Ordering::SeqCst), 4);
+}
+
+#[tokio::test]
+async fn an_unusable_answer_still_reports_what_it_was_billed() {
+    let mock = Mock::default();
+    *mock.script.lock().unwrap() = vec![CUT_OFF];
+    let base = serve(mock.clone()).await;
+    let err = client(base).complete(req()).await.unwrap_err();
+    let (billed, err) = err.split_billing();
+    let (model, usage) = billed.expect("the cut-off answer was billed");
+    assert_eq!(model, "claude-sonnet-5-5");
+    assert_eq!((usage.input_tokens, usage.output_tokens), (900, 256));
+    assert_eq!(err, LlmError::Truncated);
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 1, "not retried");
 }
