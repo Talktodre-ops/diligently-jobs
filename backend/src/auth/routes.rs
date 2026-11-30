@@ -479,8 +479,14 @@ pub async fn forgot_password(
     .bind(&email)
     .fetch_optional(&state.db)
     .await?;
+    // The link is made and sent after the answer goes back, so a known
+    // address takes as long to answer as an unknown one.
     if let Some((user_id, address, has_password)) = found {
-        send_reset_link(&state, user_id, &address, has_password).await?;
+        tokio::spawn(async move {
+            if let Err(err) = send_reset_link(&state, user_id, &address, has_password).await {
+                tracing::error!(%user_id, ?err, "forgot password: reset link not sent");
+            }
+        });
     }
     Ok(accepted)
 }

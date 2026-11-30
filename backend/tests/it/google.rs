@@ -319,12 +319,10 @@ async fn a_new_person_gets_a_verified_account_without_a_password() {
         )
         .await;
     assert_eq!(forgot.status, StatusCode::ACCEPTED);
-    assert!(app
-        .mail
-        .last_to("new@example.com")
-        .expect("reset email")
-        .text
-        .contains("/reset-password?token="));
+    app.mail
+        .wait_for("new@example.com", "/reset-password?token=")
+        .await
+        .expect("reset email");
 
     // Signing in again finds the same account by its Google subject.
     google.person(

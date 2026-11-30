@@ -303,6 +303,10 @@ async fn forgot_password_is_enumeration_safe() {
     assert_eq!(known.status, unknown.status);
     assert_eq!(known.body, unknown.body);
     assert_eq!(known.body, malformed.body);
+    app.mail
+        .wait_for("ada@example.com", "/reset-password?token=")
+        .await
+        .expect("reset email");
     assert_eq!(
         app.mail.sent().len(),
         sent_before + 1,
@@ -323,7 +327,13 @@ async fn reset_password_changes_password_and_ends_other_sessions() {
             json!({ "email": "ada@example.com" }),
         )
         .await;
-    let token = token_from(&app.mail.last_to("ada@example.com").unwrap().text);
+    let token = token_from(
+        &app.mail
+            .wait_for("ada@example.com", "/reset-password?token=")
+            .await
+            .expect("reset email")
+            .text,
+    );
 
     // A too-short password is refused without using up the link.
     let weak = phone
