@@ -195,9 +195,9 @@ pub struct DeleteRequest {
 
 /// DELETE /v1/account: needs the password, or the emailed code when the
 /// account has no password. Removes every row the user owns (one delete,
-/// cascading through every table) and then their stored files, and sends a
-/// last email saying so. Storage failures are logged with the prefix for
-/// manual cleanup; the account itself is already gone at that point.
+/// cascading through every table) after their stored files, and sends a last
+/// email saying so. When storage cannot be emptied nothing is deleted and the
+/// answer is 503 storage_unavailable.
 pub async fn delete(
     State(state): State<AppState>,
     user: CurrentUser,
@@ -258,19 +258,42 @@ pub async fn delete(
     Ok(resp)
 }
 
+/// Files go first. If storage cannot be emptied the account stays as it was,
+/// so the user can try again and no file is left without an owner. A second
+/// pass after the rows are gone catches a file a job wrote in between.
 pub async fn delete_user(state: &AppState, uid: Uuid) -> Result<(), AppError> {
+    let prefix = format!("u/{uid}/");
+    let cleared = match state.r2.delete_prefix(&prefix).await {
+        Ok((n, 0)) => {
+            tracing::info!(deleted = n, "account delete: files removed");
+            true
+        }
+        Ok((n, failed)) => {
+            tracing::error!(%prefix, deleted = n, failed, "account delete: some files remain; account kept");
+            false
+        }
+        Err(e) => {
+            tracing::error!(%prefix, error = %format!("{e:#}"), "account delete: storage unreachable; account kept");
+            false
+        }
+    };
+    if !cleared {
+        return Err(AppError::unavailable(
+            "storage_unavailable",
+            "We could not delete your files just now, so your account is unchanged. Try again in a few minutes.",
+        ));
+    }
     sqlx::query("delete from users where id = $1")
         .bind(uid)
         .execute(&state.db)
         .await?;
-    let prefix = format!("u/{uid}/");
     match state.r2.delete_prefix(&prefix).await {
-        Ok((n, 0)) => tracing::info!(deleted = n, "account deleted with its files"),
+        Ok((_, 0)) => {}
         Ok((n, failed)) => {
-            tracing::error!(%prefix, deleted = n, failed, "account deleted; some files remain")
+            tracing::error!(%prefix, deleted = n, failed, "account deleted; a late file remains")
         }
         Err(e) => {
-            tracing::error!(%prefix, error = %format!("{e:#}"), "account deleted; file cleanup failed")
+            tracing::error!(%prefix, error = %format!("{e:#}"), "account deleted; late file sweep failed")
         }
     }
     Ok(())

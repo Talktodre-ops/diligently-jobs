@@ -36,7 +36,8 @@ pub struct EndInterviewRequest {
     pub ai_messages: Option<serde_json::Value>,
     pub r2_audio_key: Option<String>,
     pub notes: Option<String>,
-    /// If omitted, server uses `now()` as the end time.
+    /// When the session ended. Left out, the end time stays as it was, so
+    /// saving notes mid-session does not end it.
     pub ended_at: Option<DateTime<Utc>>,
 }
 
@@ -76,19 +77,14 @@ pub async fn start(
 
 /// PATCH /v1/interviews/:id
 ///
-/// End or update an in-flight session. All fields are optional; supply only
-/// the ones that changed. `ended_at` defaults to `now()` if any other field
-/// is being set and `ended_at` isn't yet recorded.
+/// Update a session, or end it by sending `ended_at`. All fields are
+/// optional; supply only the ones that changed.
 pub async fn patch(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<Uuid>,
     Json(req): Json<EndInterviewRequest>,
 ) -> Result<Json<Interview>, AppError> {
-    // If the caller didn't explicitly set ended_at but is patching anything,
-    // assume they're ending it.
-    let ended_at: Option<DateTime<Utc>> = req.ended_at.or_else(|| Some(Utc::now()));
-
     let iv = sqlx::query_as::<_, Interview>(
         r#"
         update interviews set
@@ -96,7 +92,7 @@ pub async fn patch(
             ai_messages   = coalesce($3, ai_messages),
             r2_audio_key  = coalesce($4, r2_audio_key),
             notes         = coalesce($5, notes),
-            ended_at      = coalesce(ended_at, $6)
+            ended_at      = coalesce($6, ended_at)
         where id = $1 and user_id = $7
         returning id, application_id, started_at, ended_at, transcript, ai_messages,
                   r2_audio_key, notes, created_at
@@ -107,7 +103,7 @@ pub async fn patch(
     .bind(&req.ai_messages)
     .bind(&req.r2_audio_key)
     .bind(&req.notes)
-    .bind(ended_at)
+    .bind(req.ended_at)
     .bind(user.id)
     .fetch_optional(&state.db)
     .await?

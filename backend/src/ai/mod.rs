@@ -60,6 +60,27 @@ pub enum LlmError {
     InvalidOutput(String),
     /// Provider error after retries, or a non-retryable 4xx.
     Upstream(String),
+    /// A failure the provider answered, and so billed: the tokens used and
+    /// the failure itself, so the ledger can record what it cost.
+    Billed {
+        model: String,
+        usage: Usage,
+        source: Box<LlmError>,
+    },
+}
+
+impl LlmError {
+    /// The billed model and tokens, if any, and the failure without them.
+    pub fn split_billing(self) -> (Option<(String, Usage)>, LlmError) {
+        match self {
+            LlmError::Billed {
+                model,
+                usage,
+                source,
+            } => (Some((model, usage)), *source),
+            other => (None, other),
+        }
+    }
 }
 
 impl std::fmt::Display for LlmError {
@@ -76,6 +97,7 @@ impl std::fmt::Display for LlmError {
             LlmError::Truncated => write!(f, "model output was cut off at max_tokens"),
             LlmError::InvalidOutput(m) => write!(f, "model output invalid: {m}"),
             LlmError::Upstream(m) => write!(f, "AI provider error: {m}"),
+            LlmError::Billed { source, .. } => write!(f, "{source}"),
         }
     }
 }
@@ -84,7 +106,7 @@ impl std::error::Error for LlmError {}
 
 impl From<LlmError> for AppError {
     fn from(e: LlmError) -> Self {
-        match e {
+        match e.split_billing().1 {
             LlmError::NotConfigured => {
                 AppError::unavailable("ai_unavailable", "AI features are not available right now.")
             }

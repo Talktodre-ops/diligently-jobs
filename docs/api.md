@@ -58,7 +58,7 @@ or `failed`.
 | `POST /v1/auth/verify` | `{ token }` from the email link | `{ ok: true }`. Works without a session |
 | `POST /v1/auth/verify-code` | `{ code: "123456" }` | `{ user }` now verified. Signed in. `400 invalid_code`, `410 code_expired`, `429`. Already verified: `200 { user }` |
 | `POST /v1/auth/resend-verification` | none | `202 { ok: true }`; a new code replaces the old one |
-| `POST /v1/auth/forgot-password` | `{ email }` | `202 { ok: true }` whether or not the account exists |
+| `POST /v1/auth/forgot-password` | `{ email }` | `202 { ok: true }` whether or not the account exists, in the same time: the email is sent after the answer |
 | `POST /v1/auth/reset-password` | `{ token, password }` | `{ user }`, signs this device in and every other device out |
 | `POST /v1/auth/change-password` | `{ current_password, new_password }` | `{ ok: true }`, other devices signed out |
 | `POST /v1/auth/change-email` | `{ new_email, password }` | `202`; nothing changes until the new address confirms |
@@ -328,7 +328,7 @@ not hidden; `hidden_until` is set only while it is hidden.
 | Method and path | Body | Response |
 |---|---|---|
 | `GET /v1/account/export` | | JSON file download of everything the user owns, with hour-long file links |
-| `DELETE /v1/account` | `{ password }`, or `{ code }` when the account has no password | `204`; deletes every row and file, clears the cookie, emails "account deleted". Wrong password `422 invalid_input` (`field: "password"`); wrong code `400 invalid_code` (`field: "code"`); expired or used up `410 code_expired` |
+| `DELETE /v1/account` | `{ password }`, or `{ code }` when the account has no password | `204`; deletes every row and file, clears the cookie, emails "account deleted". Wrong password `422 invalid_input` (`field: "password"`); wrong code `400 invalid_code` (`field: "code"`); expired or used up `410 code_expired`; files that cannot be removed `503 storage_unavailable`, and the account is left as it was |
 | `POST /v1/account/delete-code` | none | `204`; emails a 6-digit delete code (30 minutes, 5 tries, separate from the sign-up code). `409 has_password` when the account has a password |
 | `POST /v1/account/set-password-link` | none | `204`; emails the "Set a password" link to `/reset-password?token=`, which the reset endpoint completes. `409 has_password` |
 | `POST /v1/account/google/disconnect` | none | `{ user }` with `google_connected: false`; emails a notice. `409 password_required` when the account has no password |
@@ -396,6 +396,10 @@ application), `/v1/applications/{id}` (GET, PATCH), `/v1/applications/{id}/timel
 `/v1/cv-versions/{id}` (GET), `/v1/cv-versions/{id}/render`,
 `/v1/cover-letters/{id}/render`, `/v1/interviews` (GET, POST),
 `/v1/interviews/{id}` (GET, PATCH), `/v1/blobs/presign-download`.
+
+`POST /v1/applications` counts toward the monthly allowance like
+`/v1/applications/start` (`422 plan_limit_reached`). `PATCH
+/v1/interviews/{id}` ends the session only when `ended_at` is sent.
 
 ## Health
 

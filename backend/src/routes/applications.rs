@@ -63,6 +63,8 @@ pub async fn create(
     if req.jd_raw.trim().is_empty() {
         return Err(AppError::BadRequest("jd_raw must be non-empty".to_string()));
     }
+    // The same monthly allowance as starting one from the app.
+    crate::usage::ensure_can_start_application(&state, user.id, &user.plan).await?;
     let app = sqlx::query_as::<_, Application>(
         r#"
         insert into applications (jd_raw, company, role, requirements, status, user_id)

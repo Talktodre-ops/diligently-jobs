@@ -171,27 +171,49 @@ pub async fn call(
         .check(rate_limit::AI_USER, &user_id.to_string())?;
 
     let task = req.task;
-    let res = state.ai.complete(req).await?;
-    let cost = cost_micros(&res.model, &res.usage);
-    sqlx::query(
+    let result = state.ai.complete(req).await;
+    // Every call is recorded, failures too: a failure the provider answered
+    // at what it was billed, one that never got an answer at zero.
+    let (model, usage, error, result) = match result {
+        Ok(res) => (res.model.clone(), res.usage.clone(), None, Ok(res)),
+        Err(err) => {
+            let (billed, err) = err.split_billing();
+            let (model, usage) = billed.unwrap_or_else(|| ("none".to_string(), Usage::default()));
+            (model, usage, Some(err.to_string()), Err(err))
+        }
+    };
+    let cost = cost_micros(&model, &usage);
+    let recorded = sqlx::query(
         r#"
         insert into ai_usage (user_id, task, model, input_tokens, output_tokens,
-                              cache_read_tokens, cache_write_tokens, cost_micros, application_id)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                              cache_read_tokens, cache_write_tokens, cost_micros, application_id,
+                              error)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         "#,
     )
     .bind(user_id)
     .bind(task)
-    .bind(&res.model)
-    .bind(res.usage.input_tokens)
-    .bind(res.usage.output_tokens)
-    .bind(res.usage.cache_read_input_tokens)
-    .bind(res.usage.cache_creation_input_tokens)
+    .bind(&model)
+    .bind(usage.input_tokens)
+    .bind(usage.output_tokens)
+    .bind(usage.cache_read_input_tokens)
+    .bind(usage.cache_creation_input_tokens)
     .bind(cost)
     .bind(application_id)
+    .bind(&error)
     .execute(&state.db)
-    .await?;
-    Ok(res)
+    .await;
+    match (result, recorded) {
+        (Ok(res), Ok(_)) => Ok(res),
+        (Ok(_), Err(db)) => Err(db.into()),
+        // The AI failure is what the caller needs to hear about.
+        (Err(err), recorded) => {
+            if let Err(db) = recorded {
+                tracing::error!(task, error = %db, "ai usage: failed call not recorded");
+            }
+            Err(err.into())
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

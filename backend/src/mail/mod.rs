@@ -127,6 +127,23 @@ impl MemoryMailer {
     pub fn last_to(&self, to: &str) -> Option<Email> {
         self.sent().into_iter().rev().find(|e| e.to == to)
     }
+
+    /// The latest email to `to` whose text contains `contains`, waiting up to
+    /// five seconds for one sent in the background.
+    pub async fn wait_for(&self, to: &str, contains: &str) -> Option<Email> {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let found = self
+                .sent()
+                .into_iter()
+                .rev()
+                .find(|e| e.to == to && e.text.contains(contains));
+            if found.is_some() || tokio::time::Instant::now() >= deadline {
+                return found;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }
 }
 
 impl Mailer for MemoryMailer {

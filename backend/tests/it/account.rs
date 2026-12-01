@@ -401,3 +401,41 @@ async fn the_deleted_email_names_support_when_configured() {
     assert!(bye.text.contains("Write to help@example.com"));
     assert!(bye.text.contains("(Lagos time)"), "{}", bye.text);
 }
+
+#[tokio::test]
+async fn when_storage_is_down_the_account_is_kept_to_try_again() {
+    let app = TestApp::spawn().await;
+    let a = ready_user(&app, "a@example.com").await;
+    let a_id = uid(&a).await;
+
+    // The same app with storage that cannot be reached.
+    let mut down = app.state.clone();
+    let mut cfg = app.state.config.r2.clone();
+    cfg.endpoint = "http://127.0.0.1:9".to_string();
+    down.r2 = diligently_api::r2::R2::new(&cfg).await;
+
+    let err = diligently_api::routes::account::delete_user(&down, a_id)
+        .await
+        .expect_err("refused while files cannot be removed");
+    assert_eq!(
+        axum::response::IntoResponse::into_response(err).status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let still: i64 = sqlx::query_scalar("select count(*) from users where id = $1")
+        .bind(a_id)
+        .fetch_one(&app.state.db)
+        .await
+        .unwrap();
+    assert_eq!(still, 1, "the account is untouched");
+
+    // With storage back, the same call finishes the job.
+    diligently_api::routes::account::delete_user(&app.state, a_id)
+        .await
+        .unwrap();
+    let gone: i64 = sqlx::query_scalar("select count(*) from users where id = $1")
+        .bind(a_id)
+        .fetch_one(&app.state.db)
+        .await
+        .unwrap();
+    assert_eq!(gone, 0);
+}
