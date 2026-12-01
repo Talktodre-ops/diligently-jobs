@@ -129,6 +129,16 @@ async fn deleting_the_account_removes_every_row_and_file_and_nothing_else() {
         .unwrap()
         .is_empty());
 
+    let a_calls: i64 = sqlx::query_scalar("select count(*) from ai_usage where user_id = $1")
+        .bind(a_id)
+        .fetch_one(&app.state.db)
+        .await
+        .unwrap();
+    assert!(a_calls > 0, "A's work went through the ledger");
+    let spent = diligently_api::usage::platform_spend_today(&app.state.db)
+        .await
+        .unwrap();
+
     let wrong = a
         .send(
             Method::DELETE,
@@ -173,6 +183,19 @@ async fn deleting_the_account_removes_every_row_and_file_and_nothing_else() {
             .unwrap()
             .is_empty(),
         "files removed"
+    );
+    // The ledger keeps what A's work cost, with no link to A.
+    let kept: i64 = sqlx::query_scalar("select count(*) from ai_usage where user_id is null")
+        .fetch_one(&app.state.db)
+        .await
+        .unwrap();
+    assert_eq!(kept, a_calls);
+    assert_eq!(
+        diligently_api::usage::platform_spend_today(&app.state.db)
+            .await
+            .unwrap(),
+        spent,
+        "the day's spend against the cap did not drop"
     );
 
     // B is untouched.
