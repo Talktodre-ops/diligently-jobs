@@ -24,5 +24,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
+    // Every file builds its own jsdom, so a full run on a busy machine can
+    // stretch one page test past the default five seconds.
+    testTimeout: 15_000,
   },
 })

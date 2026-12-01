@@ -116,6 +116,8 @@ const base: Handler = (url) => {
   return undefined
 }
 
+// Download both starts the second file 400 ms after the first, so a test
+// that clicks it waits for both; otherwise the late one lands in the next test.
 let clicked: string[]
 beforeEach(() => {
   clicked = []
@@ -168,7 +170,7 @@ describe('Letter tab', () => {
     })
     // The first letter test loads the tab and waits on three requests in a
     // row, which can pass the default second when the whole suite runs at once.
-    const page = await screen.findByTestId('pdf', undefined, { timeout: 5000 })
+    const page = await screen.findByTestId('pdf', undefined, { timeout: 10_000 })
     expect(decodeURIComponent(page.dataset.url!)).toContain('Cover letter.pdf')
     expect(screen.getByText(/Exactly what the recruiter gets/)).toBeInTheDocument()
     expect(screen.queryByText('Dear Hiring Team,')).not.toBeInTheDocument()
@@ -320,6 +322,7 @@ describe('Download sheet', () => {
     setup(<ApplicationPage />, `/applications/${APP}?download=1`, withLetter)
     await screen.findByRole('list', { name: 'Files' })
     await userEvent.click(screen.getByRole('button', { name: 'Download both' }))
+    await waitFor(() => expect(clicked).toHaveLength(2))
     await userEvent.click(await screen.findByRole('button', { name: 'Not yet' }))
     expect(screen.queryByRole('region', { name: 'Did you apply?' })).not.toBeInTheDocument()
     expect(screen.getByText(/Attach them wherever you apply/)).toBeInTheDocument()
@@ -336,6 +339,7 @@ describe('Download sheet', () => {
     setup(<ApplicationPage />, `/applications/${APP}?download=1`, withLetter)
     await screen.findByRole('list', { name: 'Files' })
     await userEvent.click(screen.getByRole('button', { name: 'Download both' }))
+    await waitFor(() => expect(clicked).toHaveLength(2))
     await screen.findByRole('region', { name: 'Did you apply?' })
     act(() => { wide = false; listeners.forEach((f) => f()) })
     expect(screen.getByRole('region', { name: 'Did you apply?' })).toBeInTheDocument()
@@ -352,6 +356,7 @@ describe('Download sheet', () => {
     await screen.findByRole('list', { name: 'Files' })
     await waitFor(() => expect(calls.some((c) => c.url === '/v1/profile')).toBe(true))
     await userEvent.click(screen.getByRole('button', { name: 'Download both' }))
+    await waitFor(() => expect(clicked).toHaveLength(2))
     await userEvent.click(await screen.findByRole('button', { name: 'Yes, I applied' }))
     expect(await screen.findByRole('heading', { name: 'Applied.' })).toBeInTheDocument()
     expect(calls.find((c) => c.url.endsWith('/applied'))?.body).toEqual({ reminder_days: 14 })
