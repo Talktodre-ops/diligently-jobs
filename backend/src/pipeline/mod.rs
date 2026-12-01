@@ -362,8 +362,22 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
         let res = crate::usage::call(state, uid, Some(app_id), req)
             .await
             .map_err(ai)?;
+        let proposed = res.value["rewrites"].as_array().map_or(0, Vec::len);
         let out =
             rewrites::parse(res.value, &doc).map_err(|e| anyhow!("rewrites rejected: {e}"))?;
+        // Rewrites that break a rule are dropped in parse; say how many, so an
+        // application that comes out unchanged can be explained from the logs.
+        if out.rewrites.is_empty() && out.summary.is_none() {
+            tracing::warn!(%app_id, proposed, "rewrites: nothing to suggest for this job");
+        } else {
+            tracing::info!(
+                %app_id,
+                proposed,
+                kept = out.rewrites.len(),
+                summary = out.summary.is_some(),
+                "rewrites: suggested"
+            );
+        }
         let mut tx = state.db.begin().await?;
         for (i, r) in out.rewrites.iter().enumerate() {
             let original = prompts::bullet_by_id(&doc, &r.bullet_id).unwrap_or_default();
@@ -405,8 +419,29 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
     .await?
     {
         let all = fully_tailored(&state.db, uid, app_id, &doc).await?;
-        let s = score(state, uid, app_id, &all, &app.jd_raw).await?;
-        insert_score(&state.db, uid, app_id, None, "projected", &s).await?;
+        // Nothing changed: the CV keeps its score. Scoring it again would cost
+        // a call and could come back a few points off, which reads as the
+        // tailoring having made it worse.
+        let unchanged = serde_json::to_value(&all)? == serde_json::to_value(&doc)?;
+        let copied = unchanged
+            && sqlx::query(
+                r#"
+                insert into ats_scores (application_id, user_id, cv_version_id, score, breakdown, kind)
+                select application_id, user_id, null, score, breakdown, 'projected'
+                from ats_scores where application_id = $1 and user_id = $2 and kind = 'before'
+                order by created_at desc limit 1
+                "#,
+            )
+            .bind(app_id)
+            .bind(uid)
+            .execute(&state.db)
+            .await?
+            .rows_affected()
+                == 1;
+        if !copied {
+            let s = score(state, uid, app_id, &all, &app.jd_raw).await?;
+            insert_score(&state.db, uid, app_id, None, "projected", &s).await?;
+        }
     }
     Ok(true)
 }

@@ -19,12 +19,12 @@ fn system() -> String {
     format!("You tailor a candidate's CV bullets to one job. You reposition their real work toward what this job needs; you never add facts.
 
 Rules:
-- Pick up to {MAX_REWRITES} bullets where a rewrite would most help for this job. Leave bullets that are already strong or irrelevant alone.
+- Pick up to {MAX_REWRITES} bullets where a rewrite would most help for this job. Rewrite at least three (every bullet, if the CV has fewer) unless nothing in the CV relates to this job: a strong bullet can still say the same fact in this job's words. Leave bullets that have nothing to do with the job alone.
 - Change emphasis, order and vocabulary to match the job's language and keywords. Keep every fact as it is: same employer, scope, tools and numbers.
 - Never add a number, percentage, amount or count that is not in the original bullet. If a metric would help but the original has none, set needs_number to true and say in why what to measure; do not make one up.
 - One line is best (about 12 to 18 words); two lines at most.
 - why: one short sentence on what the rewrite changes for this job.
-- summary: a rewritten professional summary for this job, built only from facts in the CV, at most 50 words, no first person. null if the CV has no summary and there is not enough to write one honestly.
+- summary: a rewritten professional summary for this job, built only from facts in the CV, at most 50 words, no first person. When the CV has a summary, always write one. null only if the CV has no summary and there is not enough to write one honestly.
 - bullet_id must be an id from the CV, like E1.B2.
 
 {VOICE}
