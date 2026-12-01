@@ -34,7 +34,7 @@ function open(home: HomeData | Response, list: unknown[] = [], extra: (c: Call) 
     path: '/', pattern: '/',
     api: (c) => {
       if (c.url === '/v1/home') return home instanceof Response ? home : json(home)
-      if (c.url.startsWith('/v1/applications?')) return json(list)
+      if (c.url.startsWith('/v1/applications/board?')) return json(list)
       if (c.url === '/v1/profile') return json({ profile: { full_name: 'Ada Okafor' } })
       return extra(c)
     },
@@ -97,7 +97,7 @@ describe('HomePage', () => {
           return new Response(null, { status: 204 })
         }
         if (c.url === '/v1/home') return json(hidden ? { ...newHome, setup: { ...newHome.setup, show: false, hidden_until: '2026-11-25T09:00:00Z' } } : newHome)
-        if (c.url.startsWith('/v1/applications?')) return json([])
+        if (c.url.startsWith('/v1/applications/board?')) return json([])
         if (c.url === '/v1/profile') return json({ profile: { full_name: 'Ada Okafor' } })
         return undefined
       },

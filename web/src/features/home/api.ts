@@ -82,10 +82,10 @@ export function useCvChecked() {
   })
 }
 
-/** Newest first. The list endpoint also returns each job's full text, so keep the page small. */
+/** Newest change first: the same light list as the Jobs board. */
 export function useApplications(limit = 40) {
   return useQuery({
     queryKey: ['applications', { limit }],
-    queryFn: () => api.get<ApplicationListItem[]>(`/v1/applications?limit=${limit}`),
+    queryFn: () => api.get<ApplicationListItem[]>(`/v1/applications/board?limit=${limit}`),
   })
 }

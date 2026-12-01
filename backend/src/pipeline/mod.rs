@@ -739,6 +739,21 @@ async fn letter_step(
 /// below the starting score is scorer noise (seen live: 88 before, 84
 /// projected). Accepting a suggestion must not appear to make things worse,
 /// so the estimate never drops below the starting score.
+/// The score shown for an application: the before score moved toward the
+/// projected one as suggestions stay in the CV. None before the first score.
+pub fn current_score(
+    before: Option<i64>,
+    projected: Option<i64>,
+    decided: i64,
+    total: i64,
+) -> Option<i64> {
+    match (before, projected) {
+        (Some(b), Some(p)) => Some(estimate(b, p, decided, total)),
+        (Some(b), None) => Some(b),
+        _ => None,
+    }
+}
+
 pub fn estimate(before: i64, projected: i64, decided: i64, total: i64) -> i64 {
     let projected = projected.max(before);
     if total <= 0 {
@@ -791,11 +806,7 @@ pub async fn score_view(db: &PgPool, uid: Uuid, app_id: Uuid) -> Result<ScoreVie
     .bind(uid)
     .fetch_one(db)
     .await?;
-    let current = match (before, projected) {
-        (Some(b), Some(p)) => Some(estimate(b, p, accepted, total)),
-        (Some(b), None) => Some(b),
-        _ => None,
-    };
+    let current = current_score(before, projected, accepted, total);
     Ok(ScoreView {
         before,
         projected,

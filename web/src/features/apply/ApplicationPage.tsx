@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { isApiError } from '../../api/client'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
+import { Notice } from '../../ui/Notice'
 import { PageState } from '../../ui/PageState'
 import { TopBar } from '../../ui/TopBar'
 import { DESKTOP, useMediaQuery } from '../../ui/useMediaQuery'
@@ -103,6 +104,13 @@ export default function ApplicationPage() {
   const linkFailed = failed && !!b.application.source_url && steps.some((x) => x.key === 'read_job' && x.status === 'failed')
 
   const progress = status === 'queued' || status === 'running' || status === 'failed' ? (
+    <>
+    {running && job.isError && (
+      <Notice tone="error">
+        We could not check on this run.{' '}
+          <Button variant="quiet" small onClick={() => job.refetch()}>Check again</Button>
+      </Notice>
+    )}
     <Progress
       id={id}
       steps={steps}
@@ -111,6 +119,7 @@ export default function ApplicationPage() {
       onRetried={setRetriedJob}
       onAlreadyRetried={() => brief.refetch()}
     />
+    </>
   ) : null
 
   const startId = changeParam === 'next'

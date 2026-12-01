@@ -20,6 +20,8 @@ export type TrackedApp = {
   submitted_at: string | null
   created_at: string
   updated_at: string
+  /** The match the workspace shows; only the board list includes it. */
+  score?: number | null
 }
 
 export const applicationsKey = ['applications'] as const
@@ -27,7 +29,7 @@ export const applicationsKey = ['applications'] as const
 export function useApplications() {
   return useQuery({
     queryKey: applicationsKey,
-    queryFn: () => api.get<TrackedApp[]>('/v1/applications?limit=500'),
+    queryFn: () => api.get<TrackedApp[]>('/v1/applications/board'),
   })
 }
 
@@ -52,20 +54,6 @@ export function useDueFollowUps() {
     queryFn: async () => {
       const home = await api.get<{ needs_you: HomeCard[] }>('/v1/home')
       return new Set(home.needs_you.filter((c) => c.type === 'follow_up' && c.application_id).map((c) => c.application_id!))
-    },
-  })
-}
-
-/** The current match score for a card, from the workspace brief. */
-export function useMatchScore(id: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['brief-score', id],
-    enabled,
-    staleTime: 60_000,
-    retry: false,
-    queryFn: async () => {
-      const brief = await api.get<{ score?: { current?: number | null } | null }>(`/v1/applications/${id}/brief`)
-      return brief.score?.current ?? null
     },
   })
 }

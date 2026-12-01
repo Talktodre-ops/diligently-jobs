@@ -188,6 +188,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/applications/{id}/files", get(files::files))
         .route("/v1/documents", get(files::documents))
         .route("/v1/applications/stages", get(tracking::stage_counts))
+        .route("/v1/applications/board", get(tracking::board))
         .route("/v1/applications/{id}/stage", patch(tracking::set_stage))
         .route(
             "/v1/applications/{id}/applied",

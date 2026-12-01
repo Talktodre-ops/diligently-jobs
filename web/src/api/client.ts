@@ -44,11 +44,12 @@ async function request<T>(method: Method, path: string, body?: unknown, init?: R
   if (res.status === 204) return undefined as T
   const text = await res.text()
   let json: unknown = undefined
+  let readable = true
   if (text) {
     try {
       json = JSON.parse(text)
     } catch {
-      json = undefined
+      readable = false
     }
   }
   if (!res.ok) {
@@ -61,6 +62,11 @@ async function request<T>(method: Method, path: string, body?: unknown, init?: R
       err?.field ?? null,
       retry ? Number(retry) : null,
     )
+  }
+  // A success that is not JSON (a proxy's HTML page, say) would reach the
+  // caller as undefined and fail somewhere far from here.
+  if (!readable) {
+    throw new ApiError(res.status, 'bad_response', 'Something went wrong. Try again.', null, null)
   }
   return json as T
 }

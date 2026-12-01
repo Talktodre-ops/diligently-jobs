@@ -194,6 +194,86 @@ pub async fn stage_counts(
     Ok(Json(json!({ "stages": counts })))
 }
 
+#[derive(Deserialize)]
+pub struct BoardQuery {
+    pub limit: Option<i64>,
+}
+
+#[derive(Serialize, FromRow)]
+pub struct BoardRow {
+    pub id: Uuid,
+    pub company: Option<String>,
+    pub role: Option<String>,
+    pub status: String,
+    pub stage: String,
+    pub submitted_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    #[serde(skip)]
+    pub before: Option<i32>,
+    #[serde(skip)]
+    pub projected: Option<i32>,
+    #[serde(skip)]
+    pub decided: i64,
+    #[serde(skip)]
+    pub total: i64,
+}
+
+#[derive(Serialize)]
+pub struct BoardItem {
+    #[serde(flatten)]
+    pub row: BoardRow,
+    /// The match score the workspace shows, null before the first score.
+    pub score: Option<i64>,
+}
+
+/// GET /v1/applications/board: the Jobs and Home lists, newest change first.
+/// Only what a card shows, with its match score, so the list is one small
+/// request instead of every posting's text plus a brief per card.
+pub async fn board(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    axum::extract::Query(q): axum::extract::Query<BoardQuery>,
+) -> Result<Json<Vec<BoardItem>>, AppError> {
+    let limit = q.limit.unwrap_or(500).clamp(1, 500);
+    let rows: Vec<BoardRow> = sqlx::query_as(
+        r#"
+        select a.id, a.company, a.role, a.status, a.stage, a.submitted_at, a.created_at, a.updated_at,
+               (select score from ats_scores s where s.application_id = a.id and s.kind = 'before'
+                 order by s.created_at desc limit 1) as before,
+               (select score from ats_scores s where s.application_id = a.id and s.kind = 'projected'
+                 order by s.created_at desc limit 1) as projected,
+               (select count(*) from tailored_bullets t where t.application_id = a.id
+                 and t.status in ('pending', 'accepted', 'edited'))
+                 + (case when a.tailored_summary is not null
+                         and a.summary_status in ('pending', 'accepted') then 1 else 0 end) as decided,
+               (select count(*) from tailored_bullets t where t.application_id = a.id)
+                 + (case when a.tailored_summary is not null then 1 else 0 end) as total
+        from applications a
+        where a.user_id = $1
+        order by a.updated_at desc
+        limit $2
+        "#,
+    )
+    .bind(user.id)
+    .bind(limit)
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| {
+                let score = pipeline::current_score(
+                    row.before.map(i64::from),
+                    row.projected.map(i64::from),
+                    row.decided,
+                    row.total,
+                );
+                BoardItem { row, score }
+            })
+            .collect(),
+    ))
+}
+
 /// POST /v1/applications/{id}/pipeline/retry: queue the pipeline again after
 /// it failed. Finished steps are skipped, so only the failed work reruns.
 pub async fn retry_pipeline(

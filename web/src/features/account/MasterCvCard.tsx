@@ -15,7 +15,8 @@ export function MasterCvCard() {
   const [tooBig, setTooBig] = useState(false)
   const status = useUploadStatus(uploadId)
   const upload = status.data
-  const working = start.isPending || (!!uploadId && (!upload || upload.status === 'queued' || upload.status === 'reading'))
+  const lost = status.isError
+  const working = start.isPending || (!!uploadId && !lost && (!upload || upload.status === 'queued' || upload.status === 'reading'))
 
   const pick = (file: File | undefined) => {
     if (!file) return
@@ -45,6 +46,12 @@ export function MasterCvCard() {
       </div>
       {tooBig && <Notice tone="error">That file is over 5 MB. Choose a smaller PDF or DOCX.</Notice>}
       {start.isError && <Notice tone="error">{isApiError(start.error) ? start.error.message : 'The upload failed. Try again.'}</Notice>}
+      {lost && (
+        <Notice tone="error">
+          We could not check on your upload.{' '}
+          <Button variant="quiet" small onClick={() => status.refetch()}>Check again</Button>
+        </Notice>
+      )}
       {upload?.status === 'failed' && <Notice tone="error">{upload.error || 'We could not read that file. Try a different PDF or DOCX.'}</Notice>}
     </section>
   )

@@ -178,3 +178,35 @@ async fn another_user_cannot_move_or_mark_an_application() {
         0
     );
 }
+
+#[tokio::test]
+async fn the_board_lists_cards_with_the_workspace_score_and_nothing_else() {
+    let app = TestApp::spawn().await;
+    let ada = ready_user(&app, "ada@example.com").await;
+    let eve = ready_user(&app, "eve@example.com").await;
+    let id = started(&app, &ada).await;
+    started(&app, &eve).await;
+
+    let board = ada.get("/v1/applications/board").await;
+    assert_eq!(board.status, StatusCode::OK, "{}", board.body);
+    let rows = board.body.as_array().unwrap();
+    assert_eq!(rows.len(), 1, "only Ada's own jobs");
+    let card = &rows[0];
+    assert_eq!(card["id"], id.as_str());
+    assert!(card.get("jd_raw").is_none(), "no posting text in the list");
+    assert!(card.get("before").is_none());
+    let brief = ada.get(&format!("/v1/applications/{id}/brief")).await;
+    assert!(card["score"].is_number());
+    assert_eq!(card["score"], brief.body["score"]["current"]);
+
+    assert_eq!(
+        ada.get("/v1/applications/board?limit=0")
+            .await
+            .body
+            .as_array()
+            .unwrap()
+            .len(),
+        1,
+        "the limit is clamped"
+    );
+}

@@ -32,6 +32,17 @@ describe('api client', () => {
     expect(err.retryAfter).toBe(30)
   })
 
+  it('refuses a success that is not JSON instead of returning undefined', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>gateway</html>', { status: 200 })))
+    const err = (await api.get('/v1/home').catch((e) => e)) as ApiError
+    expect(isApiError(err, 'bad_response')).toBe(true)
+  })
+
+  it('returns undefined for an empty success', async () => {
+    mockFetch(204, undefined)
+    await expect(api.del('/v1/account/sessions/1')).resolves.toBeUndefined()
+  })
+
   it('maps a network failure to a readable offline error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     const err = (await api.get('/v1/home').catch((e) => e)) as ApiError
