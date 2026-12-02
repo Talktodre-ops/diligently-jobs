@@ -188,11 +188,10 @@ test('apply end to end: paste a job, watch it run, review, answer a gap', async 
   const left = waitingBefore - 2
   if (left > 0) await expect(page.getByRole('button', { name: `${left} not looked at yet` })).toBeVisible()
   else await expect(page.getByRole('button', { name: /not looked at yet/ })).toBeHidden()
-  // The page is set in type again with the edit; Read shows the text.
+  // The page is set in type again with the edit.
   await expect(pages).toHaveAttribute('data-status', 'ready', { timeout: 90_000 })
-  await page.getByRole('button', { name: 'Read', exact: true }).click()
-  const cv = page.getByRole('article', { name: 'Your tailored CV' })
-  await expect(cv).toContainText('Owned Go services for payment reconciliation')
+  // Its highlight is found only where the PDF has the edited text.
+  await expect(pages.getByRole('button', { name: /Owned Go services for payment/ })).toBeVisible()
   // Both were in the CV already, so the score holds.
   const nowAfter = Number(await score.getByRole('status').textContent())
   expect(nowAfter).toBeGreaterThanOrEqual(nowBefore)
@@ -226,7 +225,7 @@ test('apply end to end: paste a job, watch it run, review, answer a gap', async 
   await page.setViewportSize(DESKTOP)
   await expect(page.getByRole('heading', { name: /changes? in your CV|No changes suggested/ })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Show changes' })).toBeVisible()
-  await expect(cv).toContainText('Owned Go services for payment reconciliation')
+  await expect(page.getByRole('region', { name: /changes? in your CV/ })).toContainText('Owned Go services for payment reconciliation')
   await shot(page, 'workspace-after', 'desktop')
   await page.setViewportSize(MOBILE)
   await shot(page, 'workspace-after', 'mobile')

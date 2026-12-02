@@ -10,7 +10,7 @@ import { TopBar } from '../../ui/TopBar'
 import { DESKTOP, useMediaQuery } from '../../ui/useMediaQuery'
 import { CompanyPanel } from '../documents/CompanyPanel'
 import { DownloadSheet } from '../documents/DownloadSheet'
-import { companyName, useBrief, usePipelineJob, useRewrites, type Brief, type Step } from './api'
+import { companyName, useBrief, usePipelineJob, useAcceptAll, useRewrites, type Brief, type Step } from './api'
 import { ChangeSheet } from './ChangeSheet'
 import { ChangesList } from './ChangesList'
 import { CvTab } from './CvTab'
@@ -77,7 +77,7 @@ export default function ApplicationPage() {
 
   const update = (edit: (p: URLSearchParams) => void) =>
     setParams((p) => { const n = new URLSearchParams(p); edit(n); return n }, { replace: true })
-  // Each tab has its own views (Page and Read, Page and Edit), so a view does not carry over.
+  // The letter tab has its own views (Page and Edit), so a view does not carry over.
   const setTab = (t: Tab) => update((n) => { n.delete('view'); if (t === 'cv') n.delete('tab'); else n.set('tab', t) })
   const openChange = (itemId: string, edit = false) => update((n) => {
     n.delete('download')
@@ -157,7 +157,7 @@ export default function ApplicationPage() {
       Download
     </Button>
   )
-  const note = <DownloadNote brief={b} running={running} onReview={() => openChange('next')} />
+  const note = <DownloadNote id={id} brief={b} running={running} acceptHere={!desktop} onReview={() => openChange('next')} />
 
   // One tree for both widths: the header, the left column and the footer
   // change, while the tabs and the sheet keep their places, so a window or
@@ -248,8 +248,12 @@ function Tabs({ tab, onChange, panels }: { tab: Tab; onChange: (t: Tab) => void;
   )
 }
 
-/** Beside Download: how far the CV moved, and a way into what was not looked at. */
-function DownloadNote({ brief, running, onReview }: { brief: Brief; running: boolean; onReview: () => void }) {
+/**
+ * Beside Download: how far the CV moved, a way into what was not looked at,
+ * and on a phone, where the changes list is not beside the page, Accept all.
+ */
+function DownloadNote({ id, brief, running, acceptHere, onReview }: { id: string; brief: Brief; running: boolean; acceptHere: boolean; onReview: () => void }) {
+  const acceptAll = useAcceptAll(id)
   if (running) return <p className={s.note}>Download opens when your CV is ready.</p>
   const { decided, pending } = brief.score
   if (decided === 0) return <p className={s.note}>Your CV is as you wrote it.</p>
@@ -260,8 +264,16 @@ function DownloadNote({ brief, running, onReview }: { brief: Brief; running: boo
         <>
           <br />
           <button type="button" className={s.noteLink} onClick={onReview}>{pending} not looked at yet</button>
+          {acceptHere && (
+            <>
+              {' · '}
+              <button type="button" className={s.noteLink} disabled={acceptAll.isPending} aria-busy={acceptAll.isPending || undefined}
+                onClick={() => acceptAll.mutate()}>Accept all</button>
+            </>
+          )}
         </>
       )}
+      {acceptAll.isError && <><br /><span role="alert">That did not save. Try again.</span></>}
     </p>
   )
 }

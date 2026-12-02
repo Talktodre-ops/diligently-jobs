@@ -1,5 +1,6 @@
 import { isApiError } from '../../api/client'
 import { AddedNote } from './AddedNote'
+import { useAcceptAll } from './api'
 import { plural } from './format'
 import { decisionWord, type ReviewItem } from './reviewItems'
 import { useDecide } from './useDecide'
@@ -10,6 +11,7 @@ type Props = { appId: string; items: ReviewItem[]; onEdit: (itemId: string) => v
 /** Desktop: every suggestion beside the CV, decided where it stands. */
 export function ChangesList({ appId, items, onEdit }: Props) {
   const decide = useDecide(appId)
+  const acceptAll = useAcceptAll(appId)
   const notSeen = items.filter((i) => i.status === 'pending').length
   const inCv = items.filter((i) => i.status !== 'kept').length
 
@@ -21,6 +23,16 @@ export function ChangesList({ appId, items, onEdit }: Props) {
         </h2>
         {notSeen > 0 && <span className={s.count}>{notSeen} not looked at</span>}
       </div>
+      {notSeen > 0 && (
+        <div className={s.all}>
+          <button type="button" className={s.link} disabled={decide.busy || acceptAll.isPending} aria-busy={acceptAll.isPending || undefined}
+            onClick={() => acceptAll.mutate()}>Accept all</button>
+          <span className={s.allNote}>Uses every suggestion you have not looked at. Ones you kept or edited stay as they are.</span>
+        </div>
+      )}
+      {acceptAll.isError && (
+        <p className={s.error} role="alert">{isApiError(acceptAll.error) ? acceptAll.error.message : 'That did not save. Try again.'}</p>
+      )}
       {items.length === 0 && <p className={s.quiet}>Your CV already reads well for this job.</p>}
       <ul className={s.items}>
         {items.map((item) => {

@@ -185,6 +185,27 @@ export function useDecideRewrite(appId: string) {
   })
 }
 
+/** Accept every suggestion not looked at yet; kept and edited ones stay as decided. */
+export function useAcceptAll(appId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<{ accepted: number; score: Score }>(`/v1/applications/${appId}/rewrites/accept-all`),
+    onSuccess: ({ score }) => {
+      qc.setQueryData<Rewrites>(keys.rewrites(appId), (old) =>
+        old
+          ? {
+            ...old,
+            score,
+            summary: old.summary && old.summary.status === 'pending' ? { ...old.summary, status: 'accepted' } : old.summary,
+            rewrites: old.rewrites.map((r) => (r.status === 'pending' ? { ...r, status: 'accepted' } : r)),
+          }
+          : old,
+      )
+      invalidateDecided(qc, appId)
+    },
+  })
+}
+
 export function useDecideSummary(appId: string) {
   const qc = useQueryClient()
   return useMutation({

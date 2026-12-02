@@ -222,6 +222,45 @@ pub async fn decide_rewrite(
     ))
 }
 
+/// POST /v1/applications/{id}/rewrites/accept-all: accept every suggestion
+/// not looked at yet, the summary included. Ones already kept or edited are
+/// left as they were decided.
+pub async fn accept_all(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(app_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    head(&state, user.id, app_id).await?;
+    let mut tx = state.db.begin().await?;
+    let bullets = sqlx::query(
+        r#"
+        update tailored_bullets set status = 'accepted', decided_at = now()
+        where application_id = $1 and user_id = $2 and status = 'pending'
+        "#,
+    )
+    .bind(app_id)
+    .bind(user.id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    let summary = sqlx::query(
+        r#"
+        update applications set summary_status = 'accepted'
+        where id = $1 and user_id = $2 and summary_status = 'pending' and tailored_summary is not null
+        "#,
+    )
+    .bind(app_id)
+    .bind(user.id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(Json(json!({
+        "accepted": bullets + summary,
+        "score": pipeline::score_view(&state.db, user.id, app_id).await?,
+    })))
+}
+
 /// PATCH /v1/applications/{id}/summary: accept, keep the original, or edit.
 pub async fn decide_summary(
     State(state): State<AppState>,
@@ -263,8 +302,8 @@ pub async fn decide_summary(
     ))
 }
 
-/// GET /v1/applications/{id}/cv: the tailored CV as decided so far, for the
-/// Read view of CV preview.
+/// GET /v1/applications/{id}/cv: the tailored CV as decided so far, and what
+/// is worth checking before download.
 pub async fn tailored_cv(
     State(state): State<AppState>,
     user: CurrentUser,

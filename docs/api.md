@@ -226,6 +226,7 @@ link. Errors: `409 already_tailored` for an application made in the web app,
 | Method and path | Body | Response |
 |---|---|---|
 | `GET /v1/applications/{id}/rewrites` | | `{ summary: { original, proposed, status, added } or null, rewrites: [...], score }` |
+| `POST /v1/applications/{id}/rewrites/accept-all` | none | `{ accepted, score }`: every suggestion not looked at yet, the summary included, becomes accepted; ones kept or edited stay as decided. `accepted` is how many changed |
 | `PATCH /v1/rewrites/{id}` | `{ action: "accept" }`, `{ action: "keep" }` or `{ action: "edit", text }` | `{ rewrite, score }` |
 | `PATCH /v1/applications/{id}/summary` | same actions | `{ score }` |
 | `POST /v1/applications/{id}/rescore` *verified* | none | `202 { job_id, cv_version_id }`; the brief's `score.rescored` fills in when done |
@@ -270,7 +271,7 @@ A letter is `{ id, application_id, body, doc, tone, r2_pdf_key, r2_docx_key, gen
 
 | Method and path | Body | Response |
 |---|---|---|
-| `GET /v1/applications/{id}/cv` | | `{ doc, issues, paper_size }` for the Read view |
+| `GET /v1/applications/{id}/cv` | | `{ doc, issues, paper_size }`: the decided CV as data, and what is worth checking before download |
 | `POST /v1/applications/{id}/render` | `{ include_letter: true }` | `202 { cv_version_id, cv_job_id, letter_job_id }` |
 | `GET /v1/applications/{id}/files` | | `{ cv: { pdf_url, docx_url, rendered_at, up_to_date }, letter: { pdf_url, docx_url }, expires_in_seconds }` |
 | `GET /v1/documents?kind=cv` | `kind` is `all`, `cv` or `letter` | `{ documents: [...] }` |
