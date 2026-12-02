@@ -175,6 +175,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/applications/{id}/brief", get(review::brief))
         .route("/v1/applications/{id}/rewrites", get(review::list_rewrites))
         .route(
+            "/v1/applications/{id}/rewrites/accept-all",
+            post(review::accept_all),
+        )
+        .route(
             "/v1/applications/{id}/summary",
             patch(review::decide_summary),
         )
