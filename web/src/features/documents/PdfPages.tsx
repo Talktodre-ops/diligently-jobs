@@ -128,7 +128,7 @@ export function PdfPages({ url, changes, onOpen, onRetry, what = 'CV' }: Props) 
       {status === 'loading' && <PageState.Loading label="Drawing your page" />}
       {status === 'error' && (
         <div className={s.error} role="alert">
-          <p>The page did not load. Your files are fine; try drawing it again, or switch to Read.</p>
+          <p>The page did not load. Your files are fine; try drawing it again.</p>
           <Button variant="secondary" small onClick={onRetry}>Try again</Button>
         </div>
       )}

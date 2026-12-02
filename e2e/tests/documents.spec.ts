@@ -224,12 +224,8 @@ test.describe.serial('documents', () => {
     await expect(sheet).toBeHidden()
     await expect(page).toHaveURL(new RegExp(`/applications/${f.applicationId}$`))
 
-    // Read: the same CV as text, with the same marks.
-    await page.getByRole('button', { name: 'Read', exact: true }).click()
-    const doc = page.getByRole('article', { name: 'Your tailored CV' })
-    await expect(doc).toContainText('Ada Okafor')
-    await expect(doc.getByRole('link').first()).toBeVisible()
-    await shot(page, info, 'cv-read')
+    // The PDF is the only view of the CV.
+    await expect(page.getByRole('button', { name: 'Read', exact: true })).toBeHidden()
   })
 
   test('download: both files or one, then mark as applied', async ({ page, baseURL }, info) => {
