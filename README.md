@@ -26,7 +26,7 @@ Paste a job link or posting. Diligently reads the job, compares it with your CV,
 
 Suggested rewrites and the suggested summary are in the tailored CV until you keep your original. Each one is marked as not looked at until you open it, and the download sheet says how many you have not looked at. A bullet for a gap joins the CV only when you add it. Your master CV is never changed by tailoring.
 
-No suggestion may contain a number that is not in your CV, your own words, the job or the company research. This is checked in code after the model answers; a rewrite that fails is dropped, and a letter that fails is refused. See [the decision](docs/decisions/2026-11-30-suggestions-count-until-you-keep-the-original.md).
+Tailoring aims at the closest match to the job, so a rewrite, the summary or the letter may add a skill the job asks for or a moderate metric your CV does not state. Each one says what it added, as "Added to match the job", so you know what you will need to back up. Numbers are also checked in code after the model answers, so a figure the model did not list is still named. Bullets you write for a gap use only your own words. See [the decision](docs/decisions/2026-12-02-tailoring-stretches-to-the-job.md).
 
 ## How it is built
 

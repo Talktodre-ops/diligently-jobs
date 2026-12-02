@@ -1,0 +1,5 @@
+.added {
+  margin: 0; padding: 6px 8px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+  background: var(--persimmon-tint); color: var(--ink);
+  border-left: 3px solid var(--persimmon-deep);
+}

@@ -29,6 +29,7 @@ struct AppHead {
     jd_analysis: Option<Value>,
     tailored_summary: Option<String>,
     summary_status: String,
+    summary_added: Vec<String>,
     pipeline_job_id: Option<Uuid>,
     created_at: DateTime<Utc>,
     base_cv_version_id: Option<Uuid>,
@@ -38,7 +39,7 @@ struct AppHead {
 async fn head(state: &AppState, uid: Uuid, app_id: Uuid) -> Result<AppHead, AppError> {
     sqlx::query_as::<_, AppHead>(
         r#"
-        select id, company, role, status, source_url, jd_analysis, tailored_summary, summary_status,
+        select id, company, role, status, source_url, jd_analysis, tailored_summary, summary_status, summary_added,
                pipeline_job_id, created_at, base_cv_version_id,
                (options->>'retailored_to')::uuid as retailored_to
         from applications where id = $1 and user_id = $2
@@ -139,6 +140,8 @@ pub struct RewriteOut {
     pub rewrite: String,
     pub why: Option<String>,
     pub needs_number: bool,
+    /// What the rewrite claims that the CV does not.
+    pub added: Vec<String>,
     pub status: String,
     pub final_text: Option<String>,
 }
@@ -152,7 +155,7 @@ pub async fn list_rewrites(
     let h = head(&state, user.id, app_id).await?;
     let rows = sqlx::query_as::<_, RewriteOut>(
         r#"
-        select id, bullet_id, section, original, rewrite, why, needs_number, status, final_text
+        select id, bullet_id, section, original, rewrite, why, needs_number, added, status, final_text
         from tailored_bullets where application_id = $1 and user_id = $2 order by position, created_at
         "#,
     )
@@ -162,7 +165,7 @@ pub async fn list_rewrites(
     .await?;
     let (base, _) = pipeline::decided_doc(&state.db, user.id, app_id).await?;
     Ok(Json(json!({
-        "summary": h.tailored_summary.as_ref().map(|p| json!({ "original": base.summary, "proposed": p, "status": h.summary_status })),
+        "summary": h.tailored_summary.as_ref().map(|p| json!({ "original": base.summary, "proposed": p, "status": h.summary_status, "added": h.summary_added })),
         "rewrites": rows,
         "score": pipeline::score_view(&state.db, user.id, app_id).await?,
     })))
@@ -209,7 +212,7 @@ pub async fn decide_rewrite(
     .await?
     .ok_or(AppError::NotFound)?;
     let row = sqlx::query_as::<_, RewriteOut>(
-        "select id, bullet_id, section, original, rewrite, why, needs_number, status, final_text from tailored_bullets where id = $1",
+        "select id, bullet_id, section, original, rewrite, why, needs_number, added, status, final_text from tailored_bullets where id = $1",
     )
     .bind(id)
     .fetch_one(&state.db)

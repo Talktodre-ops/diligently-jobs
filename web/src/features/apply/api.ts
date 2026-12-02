@@ -51,10 +51,12 @@ export type Rewrite = {
   rewrite: string
   why: string | null
   needs_number: boolean
+  /** What the rewrite claims that the CV does not. */
+  added: string[]
   status: RewriteStatus
   final_text: string | null
 }
-export type SummaryProposal = { original: string | null; proposed: string; status: string }
+export type SummaryProposal = { original: string | null; proposed: string; status: string; added: string[] }
 export type Rewrites = { summary: SummaryProposal | null; rewrites: Rewrite[]; score: Score }
 export type Decision = { action: 'accept' } | { action: 'keep' } | { action: 'edit'; text: string }
 

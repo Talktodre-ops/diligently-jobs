@@ -60,7 +60,10 @@ async fn decisions_shape_the_tailored_cv_and_the_score() {
         list["summary"]["original"],
         "Backend engineer with 7 years in payments."
     );
-    assert_eq!(list["rewrites"][1]["needs_number"], true);
+    // What each suggestion adds beyond the CV comes with it.
+    assert_eq!(list["summary"]["added"], json!(["Rust"]));
+    assert_eq!(list["rewrites"][0]["added"], json!([]));
+    assert_eq!(list["rewrites"][1]["added"], json!(["queries kept fast"]));
     let ids = rewrite_ids(&list);
 
     let r = c

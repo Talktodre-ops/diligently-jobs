@@ -225,16 +225,19 @@ link. Errors: `409 already_tailored` for an application made in the web app,
 
 | Method and path | Body | Response |
 |---|---|---|
-| `GET /v1/applications/{id}/rewrites` | | `{ summary: { original, proposed, status } or null, rewrites: [...], score }` |
+| `GET /v1/applications/{id}/rewrites` | | `{ summary: { original, proposed, status, added } or null, rewrites: [...], score }` |
 | `POST /v1/applications/{id}/rewrites/accept-all` | none | `{ accepted, score }`: every suggestion not looked at yet, the summary included, becomes accepted; ones kept or edited stay as decided. `accepted` is how many changed |
 | `PATCH /v1/rewrites/{id}` | `{ action: "accept" }`, `{ action: "keep" }` or `{ action: "edit", text }` | `{ rewrite, score }` |
 | `PATCH /v1/applications/{id}/summary` | same actions | `{ score }` |
 | `POST /v1/applications/{id}/rescore` *verified* | none | `202 { job_id, cv_version_id }`; the brief's `score.rescored` fills in when done |
 
-A rewrite is `{ id, bullet_id, section, original, rewrite, why, needs_number, status, final_text }`.
-`needs_number: true` means the rewrite would be stronger with a figure the CV
-does not have; show `why` as the hint. `status` is `pending`, `accepted`, `kept`
-or `edited`.
+A rewrite is `{ id, bullet_id, section, original, rewrite, why, needs_number, added, status, final_text }`.
+`added` lists what the rewrite claims that the CV does not (a skill, a
+metric), as short phrases; it is empty when the rewrite only rephrases, and
+the summary carries the same list. Show it so the candidate knows what to back
+up. `needs_number: true` comes only from rewrites made before 2026-12-02 and
+means a figure would make it stronger. `status` is `pending`, `accepted`,
+`kept` or `edited`.
 
 ## Gaps
 
@@ -255,7 +258,7 @@ does not yield a usable bullet, `note` says what to add.
 |---|---|---|
 | `GET /v1/applications/{id}/research` | | `{ id, brief, sources, created_at }` |
 | `POST /v1/applications/{id}/research/refresh` *verified* | none | same; runs inline (a few seconds) |
-| `GET /v1/applications/{id}/cover-letters` | | newest letter |
+| `GET /v1/applications/{id}/cover-letters` | | newest letter; its `added` lists what it claims that the CV does not, as for rewrites |
 | `POST /v1/applications/{id}/cover-letters/regenerate` *verified* | `{ tone: "direct" or "warm" or "formal" }`; without `tone`, the profile's `writing.letter_tone` | new letter; runs inline |
 | `PATCH /v1/cover-letters/{id}` | `{ paragraphs: ["...", "..."] }` | updated letter |
 

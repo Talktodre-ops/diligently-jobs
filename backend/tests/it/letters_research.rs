@@ -97,13 +97,13 @@ async fn gap_answers_reach_the_letter() {
 }
 
 #[tokio::test]
-async fn a_letter_that_invents_numbers_is_refused() {
+async fn a_letter_lists_what_it_claims_beyond_the_cv() {
     let app = TestApp::spawn().await;
     let c = ready_user(&app, "ada@example.com").await;
     let id = started(&app, &c).await;
     app.ai.answer(
         "cover_letter",
-        json!({ "paragraphs": ["Halcyon is growing.", "I grew revenue 37% at Northfold."] }),
+        json!({ "paragraphs": ["Halcyon is growing.", "I grew revenue 37% at Northfold with GraphQL."], "added": ["GraphQL"] }),
     );
     let r = c
         .post(
@@ -111,8 +111,13 @@ async fn a_letter_that_invents_numbers_is_refused() {
             json!({ "tone": "direct" }),
         )
         .await;
-    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(r.body["error"]["code"], "ai_failed");
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    assert_eq!(r.body["added"], json!(["GraphQL", "37%"]));
+    let latest = c
+        .get(&format!("/v1/applications/{id}/cover-letters"))
+        .await
+        .body;
+    assert_eq!(latest["added"], json!(["GraphQL", "37%"]));
 }
 
 #[tokio::test]

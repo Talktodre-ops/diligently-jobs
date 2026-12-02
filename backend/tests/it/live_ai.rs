@@ -105,11 +105,11 @@ async fn every_prompt_family_against_the_real_api() {
         &doc,
     )
     .expect("rewrites parse");
-    println!("  summary: {:?}", rw.summary);
+    println!("  summary: {:?} (added {:?})", rw.summary, rw.summary_added);
     for r in &rw.rewrites {
         println!(
-            "  {} -> {}\n       why: {} (needs_number {})",
-            r.bullet_id, r.rewrite, r.why, r.needs_number
+            "  {} -> {}\n       why: {} (added {:?})",
+            r.bullet_id, r.rewrite, r.why, r.added
         );
     }
     assert!(

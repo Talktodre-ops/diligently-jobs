@@ -32,7 +32,9 @@ README and the earlier record were not updated with it. A review on
 - The master CV is never changed by tailoring.
 - Unchanged from the earlier record: generated text may not contain a
   number absent from its sources, checked in code after the model answers.
-  That check applies to every suggestion, looked at or not.
+  That check applies to every suggestion, looked at or not. (Superseded on
+  2026-12-02 by [[2026-12-02-tailoring-stretches-to-the-job]]: suggestions
+  may now add claims, and each lists what it added.)
 
 ## Why
 

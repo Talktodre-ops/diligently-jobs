@@ -41,8 +41,8 @@ const research = {
     { title: 'Incident review template', url: 'https://halcyon.example/blog/ir', published: null },
   ],
 }
-const letter = (tone = 'direct', paragraphs = ['I build payment systems that stay up.', 'At Northfold I owned the payments service.']) => ({
-  id: 'l1', application_id: APP, body: paragraphs.join('\n\n'), tone, r2_pdf_key: null, r2_docx_key: null, generated_at: '',
+const letter = (tone = 'direct', paragraphs = ['I build payment systems that stay up.', 'At Northfold I owned the payments service.'], added: string[] = []) => ({
+  id: 'l1', application_id: APP, body: paragraphs.join('\n\n'), tone, r2_pdf_key: null, r2_docx_key: null, generated_at: '', added,
   doc: { candidate_name: 'Ada Okafor', greeting: 'Dear Hiring Team,', paragraphs, signoff: 'Kind regards,' },
 })
 const cv = {
@@ -178,6 +178,15 @@ describe('Letter tab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
     expect(await screen.findByText('Dear Hiring Team,')).toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent(`/applications/${APP}?tab=letter&view=edit`)
+  })
+
+  it('names what the letter claims beyond the CV', async () => {
+    setup(<ApplicationPage />, `/applications/${APP}?tab=letter`, (u, m, b) => {
+      if (u.endsWith('/cover-letters')) return letter('direct', undefined, ['GraphQL', '30% faster payouts'])
+      if (u.endsWith('/files')) return files()
+      return base(u, m, b)
+    })
+    expect(await screen.findByText(/GraphQL; 30% faster payouts\. Be ready to back these up\./)).toBeInTheDocument()
   })
 
   it('sets a letter without a file in type before showing it', async () => {
