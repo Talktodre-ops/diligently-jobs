@@ -222,17 +222,9 @@ describe('the CV tab', () => {
     expect(screen.getByRole('button', { name: '2 not looked at yet' })).toBeInTheDocument()
     expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0)
 
-    // Read shows the same CV as text, marked the same way.
-    await userEvent.click(screen.getByRole('button', { name: 'Read' }))
-    await waitFor(() => expect(where()).toBe(`/applications/${APP}?view=read`))
-    const cv = await screen.findByRole('article', { name: 'Your tailored CV' })
-    const mark = await within(cv).findByRole('link', { name: /Led a 4-person on-call rotation\..*not looked at yet/ })
-    expect(mark).toHaveClass('waiting')
-    expect(within(cv).getByText('Shipped the billing dashboard.').tagName).toBe('LI')
-    await userEvent.click(mark)
-    await waitFor(() => expect(where()).toBe(`/applications/${APP}?view=read&change=r1`))
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(where()).toBe(`/applications/${APP}?view=read`))
+    // The PDF is the only view of the CV: no HTML copy to drift from it.
+    expect(screen.queryByRole('button', { name: 'Read' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Your tailored CV' })).not.toBeInTheDocument()
   })
 
   it('opens a change from the page, decides it, and moves to the next one not looked at', async () => {

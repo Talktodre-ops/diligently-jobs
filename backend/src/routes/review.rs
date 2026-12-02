@@ -260,8 +260,8 @@ pub async fn decide_summary(
     ))
 }
 
-/// GET /v1/applications/{id}/cv: the tailored CV as decided so far, for the
-/// Read view of CV preview.
+/// GET /v1/applications/{id}/cv: the tailored CV as decided so far, and what
+/// is worth checking before download.
 pub async fn tailored_cv(
     State(state): State<AppState>,
     user: CurrentUser,

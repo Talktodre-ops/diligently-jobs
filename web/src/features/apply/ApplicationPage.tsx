@@ -77,7 +77,7 @@ export default function ApplicationPage() {
 
   const update = (edit: (p: URLSearchParams) => void) =>
     setParams((p) => { const n = new URLSearchParams(p); edit(n); return n }, { replace: true })
-  // Each tab has its own views (Page and Read, Page and Edit), so a view does not carry over.
+  // The letter tab has its own views (Page and Edit), so a view does not carry over.
   const setTab = (t: Tab) => update((n) => { n.delete('view'); if (t === 'cv') n.delete('tab'); else n.set('tab', t) })
   const openChange = (itemId: string, edit = false) => update((n) => {
     n.delete('download')

@@ -1,34 +1,22 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 import { PageState } from '../../ui/PageState'
 import { DESKTOP, useMediaQuery } from '../../ui/useMediaQuery'
 import { useFreshFiles } from '../documents/api'
 import { PdfPages, type PageChange } from '../documents/PdfPages'
-import { Segmented } from '../documents/Segmented'
 import { useRenderedFiles } from '../documents/useRenderedFiles'
 import { useGaps, useRewrites, useTailoredCv } from './api'
-import { CvPaper } from './CvPaper'
 import { reviewItems } from './reviewItems'
 import s from './CvTab.module.css'
 
-type View = 'page' | 'read'
-
 /**
- * The CV tab. Page, the default, is the PDF exactly as LaTeX set it, the file
- * that gets downloaded, with each change highlighted and opening its suggestion. It
- * is set in type again after every decision, and says so when typesetting
- * fails, so nothing is downloaded unseen. Read is the same CV as text, for screen
- * readers and small screens.
+ * The CV tab: the PDF exactly as LaTeX set it, the file that gets downloaded,
+ * with each change highlighted and opening its suggestion. It is set in type
+ * again after every decision, and says so when typesetting fails, so nothing
+ * is downloaded unseen. There is no HTML copy of the CV to drift from it.
  */
 export function CvTab({ id, onOpen }: { id: string; onOpen: (itemId: string) => void }) {
-  // In the address (?view=read) like the tab, so it survives a reload and a
-  // window crossing the desktop width.
-  const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'read' ? 'read' : 'page'
-  const setView = (v: View) =>
-    setParams((p) => { const n = new URLSearchParams(p); if (v === 'read') n.set('view', 'read'); else n.delete('view'); return n }, { replace: true })
   const desktop = useMediaQuery(DESKTOP)
   const cv = useTailoredCv(id)
   const rewrites = useRewrites(id)
@@ -50,22 +38,6 @@ export function CvTab({ id, onOpen }: { id: string; onOpen: (itemId: string) => 
   }, [rewrites.data, gaps.data])
   const changesKey = changes.map((c) => `${c.id}:${c.seen}:${c.text}`).join('|')
 
-  const toggle = (
-    <Segmented<View> label="How to show your CV" value={view} onChange={setView} options={[{ value: 'page', label: 'Page' }, { value: 'read', label: 'Read' }]} />
-  )
-
-  if (view === 'read') {
-    return (
-      <div className={s.tab}>
-        <div className={s.bar}>{toggle}</div>
-        {cv.data && cv.data.issues.length > 0 && (
-          <Notice>Worth checking before you download: {cv.data.issues.map((i) => i.message).join(' ')}</Notice>
-        )}
-        <CvPaper id={id} changeSearch={(itemId) => `?view=read&change=${encodeURIComponent(itemId)}`} />
-      </div>
-    )
-  }
-
   const pdfUrl = files.data?.cv.pdf_url
   const redraw = async () => {
     await fresh(id).catch(() => undefined)
@@ -80,7 +52,7 @@ export function CvTab({ id, onOpen }: { id: string; onOpen: (itemId: string) => 
       <div className={s.failed} role="alert">
         <p className={s.failedTitle}>Your CV did not set in type.</p>
         <p className={s.failedText}>
-          Download waits until it works. Try again; if it keeps failing, the Read view shows the text meanwhile.
+          Download waits until it works. Try again in a moment.
         </p>
         <Button variant="secondary" small onClick={retry}>Try again</Button>
       </div>
@@ -105,11 +77,13 @@ export function CvTab({ id, onOpen }: { id: string; onOpen: (itemId: string) => 
   return (
     <div className={s.tab}>
       <div className={s.bar}>
-        {toggle}
         <p className={s.legend}>
           <span className={s.used}>Changed for this job</span> <span className={s.waiting}>Not looked at yet</span>
         </p>
       </div>
+      {cv.data && cv.data.issues.length > 0 && (
+        <Notice>Worth checking before you download: {cv.data.issues.map((i) => i.message).join(' ')}</Notice>
+      )}
       {page}
     </div>
   )
