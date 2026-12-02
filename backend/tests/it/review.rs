@@ -128,6 +128,63 @@ async fn decisions_shape_the_tailored_cv_and_the_score() {
 }
 
 #[tokio::test]
+async fn accept_all_takes_what_was_not_looked_at_and_leaves_decisions() {
+    let app = TestApp::spawn().await;
+    let c = ready_user(&app, "ada@example.com").await;
+    let id = started(&app, &c).await;
+    let list = c.get(&format!("/v1/applications/{id}/rewrites")).await.body;
+    let ids = rewrite_ids(&list);
+    assert!(ids.len() >= 2);
+    c.patch(
+        &format!("/v1/rewrites/{}", ids[0]),
+        json!({ "action": "keep" }),
+    )
+    .await;
+
+    let res = c
+        .post(
+            &format!("/v1/applications/{id}/rewrites/accept-all"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.body);
+    assert_eq!(
+        res.body["accepted"],
+        ids.len() as i64,
+        "the rest and the summary"
+    );
+    assert_eq!(res.body["score"]["pending"], 0);
+
+    let list = c.get(&format!("/v1/applications/{id}/rewrites")).await.body;
+    assert_eq!(list["summary"]["status"], "accepted");
+    let statuses: Vec<&str> = list["rewrites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(statuses[0], "kept", "a decision stands");
+    assert!(statuses[1..].iter().all(|s| *s == "accepted"));
+
+    // Nothing left to take; someone else's application is not found.
+    let again = c
+        .post(
+            &format!("/v1/applications/{id}/rewrites/accept-all"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(again.body["accepted"], 0);
+    let eve = ready_user(&app, "eve@example.com").await;
+    let res = eve
+        .post(
+            &format!("/v1/applications/{id}/rewrites/accept-all"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn a_cv_sent_without_a_review_is_the_tailored_one() {
     let app = TestApp::spawn().await;
     let c = ready_user(&app, "ada@example.com").await;

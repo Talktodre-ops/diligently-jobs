@@ -79,6 +79,15 @@ function server(opts: { rewrites?: Rewrites; gaps?: Gap[]; extra?: (c: Call) => 
       data = { ...data, rewrites: data.rewrites.map((r) => (r.id === id ? rewrite : r)) }
       return json({ rewrite, score: data.score })
     }
+    if (is(c, 'POST', `/v1/applications/${APP}/rewrites/accept-all`)) {
+      rendered = false
+      data = {
+        ...data,
+        summary: data.summary && data.summary.status === 'pending' ? { ...data.summary, status: 'accepted' } : data.summary,
+        rewrites: data.rewrites.map((r) => (r.status === 'pending' ? { ...r, status: 'accepted' as never } : r)),
+      }
+      return json({ accepted: 3, score: data.score })
+    }
     if (is(c, 'PATCH', `/v1/applications/${APP}/summary`)) {
       const body = c.body as { action: string; text?: string }
       data = { ...data, summary: { ...data.summary!, status: status(body.action), proposed: body.text ?? data.summary!.proposed } }
@@ -233,6 +242,14 @@ describe('the CV tab', () => {
     await waitFor(() => expect(where()).toBe(`/applications/${APP}?view=read&change=r1`))
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(where()).toBe(`/applications/${APP}?view=read`))
+  })
+
+  it('on a phone, accepts everything not looked at from beside Download', async () => {
+    const calls = open(server())
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept all' }))
+    await waitFor(() => expect(calls.some((c) => is(c, 'POST', `/v1/applications/${APP}/rewrites/accept-all`))).toBe(true))
+    // The brief is fetched again for the new count.
+    await waitFor(() => expect(calls.filter((c) => is(c, 'GET', `/v1/applications/${APP}/brief`)).length).toBeGreaterThan(1))
   })
 
   it('opens a change from the page, decides it, and moves to the next one not looked at', async () => {
@@ -437,6 +454,17 @@ describe('on desktop', () => {
     await userEvent.click(within(item).getByRole('button', { name: 'Edit' }))
     const sheet = await screen.findByRole('dialog', { name: 'Northfold · Experience' })
     expect(within(sheet).getByRole('textbox', { name: 'Edit the line' })).toHaveValue('Led a 4-person on-call rotation.')
+  })
+
+  it('accepts every suggestion not looked at in one click', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }))
+    const calls = open(server())
+    const list = await screen.findByRole('complementary', { name: 'What to look at' })
+    await userEvent.click(await within(list).findByRole('button', { name: 'Accept all' }))
+    await waitFor(() => expect(within(list).queryByText('3 not looked at')).not.toBeInTheDocument())
+    expect(within(list).getAllByText('Using the rewrite')).toHaveLength(3)
+    expect(within(list).queryByRole('button', { name: 'Accept all' })).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toContain(`/v1/applications/${APP}/rewrites/accept-all`)
   })
 })
 
