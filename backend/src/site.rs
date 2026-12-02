@@ -11,6 +11,11 @@
 //! the manifest) are kept but checked every time. An `/assets/` file that no
 //! longer exists answers 404 rather than the app page, so a tab left open
 //! across a deploy fails a lazy import cleanly and the app reloads itself.
+//!
+//! The content policy carries a fresh nonce on every response. The app has
+//! no inline scripts, so nothing of ours uses it; Cloudflare reads it from
+//! the header and puts it on the bot-detection script it injects into pages,
+//! which the policy would otherwise block.
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +23,7 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+use base64::prelude::{Engine, BASE64_STANDARD};
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
 
@@ -30,7 +36,7 @@ const PUBLIC_FILE: &str = "public, max-age=0, must-revalidate";
 #[derive(Clone, Debug)]
 pub struct Site {
     dir: PathBuf,
-    csp: HeaderValue,
+    file_origin: Option<String>,
     hsts: bool,
 }
 
@@ -43,8 +49,12 @@ impl Site {
             "WEB_DIST {} has no index.html",
             dir.display()
         );
-        let csp = HeaderValue::from_str(&content_policy(file_origin))?;
-        Ok(Self { dir, csp, hsts })
+        HeaderValue::from_str(&content_policy(file_origin, &nonce()))?;
+        Ok(Self {
+            dir,
+            file_origin: file_origin.map(str::to_owned),
+            hsts,
+        })
     }
 
     pub async fn serve(&self, req: Request) -> Response {
@@ -85,7 +95,9 @@ impl Site {
     }
 
     fn finish(&self, mut resp: Response, cache: &'static str) -> Response {
-        set_headers(resp.headers_mut(), &self.csp, cache, self.hsts);
+        let csp = HeaderValue::from_str(&content_policy(self.file_origin.as_deref(), &nonce()))
+            .expect("checked in Site::new");
+        set_headers(resp.headers_mut(), &csp, cache, self.hsts);
         resp
     }
 }
@@ -116,17 +128,25 @@ fn is_app_route(path: &str) -> bool {
     !path.starts_with("/assets/") && !path.rsplit('/').next().unwrap_or("").contains('.')
 }
 
+/// 16 random bytes, base64: a nonce for one response's content policy.
+pub fn nonce() -> String {
+    let mut bytes = [0u8; 16];
+    rand::fill(&mut bytes[..]);
+    BASE64_STANDARD.encode(bytes)
+}
+
 /// What the page may load: its own scripts, styles and fonts, the API on the
 /// same origin, the file links (to draw the PDF and prepare shares), and the
 /// PDF.js worker. Inline styles are allowed because React sets style
-/// attributes; inline scripts are not.
-pub fn content_policy(file_origin: Option<&str>) -> String {
+/// attributes; inline scripts run only with this response's `nonce`, which
+/// only Cloudflare's injected script carries.
+pub fn content_policy(file_origin: Option<&str>, nonce: &str) -> String {
     let connect = match file_origin {
         Some(o) => format!("'self' {o}"),
         None => "'self'".to_string(),
     };
     format!(
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+        "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; \
          img-src 'self' data: blob:; font-src 'self' data:; connect-src {connect}; \
          worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; \
          base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
@@ -181,9 +201,17 @@ mod tests {
 
     #[test]
     fn the_policy_names_the_file_origin_for_fetches_only() {
-        let p = content_policy(Some("https://files.example"));
+        let p = content_policy(Some("https://files.example"), "abc=");
         assert!(p.contains("connect-src 'self' https://files.example;"));
-        assert!(p.contains("script-src 'self';"));
+        assert!(p.contains("script-src 'self' 'nonce-abc=';"));
         assert!(!p.contains("unsafe-eval"));
+        let scripts = p
+            .split(';')
+            .find(|d| d.trim().starts_with("script-src"))
+            .unwrap();
+        assert!(
+            !scripts.contains("unsafe-inline"),
+            "scripts never run inline without the nonce"
+        );
     }
 }

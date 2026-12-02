@@ -57,10 +57,28 @@ async fn app_routes_get_the_page_and_it_is_never_stored() {
         );
         assert_eq!(h(&r, header::CACHE_CONTROL), "no-store", "{path}");
         let csp = h(&r, header::CONTENT_SECURITY_POLICY);
-        assert!(csp.contains("script-src 'self';"), "{csp}");
+        assert!(csp.contains("script-src 'self' 'nonce-"), "{csp}");
         assert!(csp.contains("frame-ancestors 'none'"), "{csp}");
         assert_eq!(h(&r, header::X_CONTENT_TYPE_OPTIONS), "nosniff");
     }
+}
+
+#[tokio::test]
+async fn every_page_gets_a_new_script_nonce() {
+    let app = with_site().await;
+    let nonce_of = |csp: &str| {
+        csp.split("'nonce-")
+            .nth(1)
+            .and_then(|rest| rest.split('\'').next())
+            .map(str::to_owned)
+            .unwrap()
+    };
+    let a = app.get("/").await;
+    let b = app.get("/").await;
+    let na = nonce_of(h(&a, header::CONTENT_SECURITY_POLICY));
+    let nb = nonce_of(h(&b, header::CONTENT_SECURITY_POLICY));
+    assert_eq!(na.len(), 24, "16 bytes in base64");
+    assert_ne!(na, nb, "a nonce is never reused");
 }
 
 #[tokio::test]
