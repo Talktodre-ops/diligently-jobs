@@ -334,6 +334,9 @@ pub fn array(items: Value) -> Value {
 }
 
 /// A closed object: every listed property required, nothing else allowed.
+/// Properties keep the order given (serde_json's `preserve_order`): the
+/// model writes them in schema order, so what it reasons from comes first
+/// and what it reports about its answer comes after it.
 pub fn object(props: &[(&str, Value)]) -> Value {
     let mut properties = serde_json::Map::new();
     for (k, v) in props {
@@ -502,5 +505,23 @@ mod tests {
         );
         assert_eq!(got, vec!["40% faster deploys"]);
         assert!(added_claims(&[], src, "Cut reconciliation time by 60%.").is_empty());
+    }
+
+    #[test]
+    fn schemas_keep_the_order_their_fields_are_written_in() {
+        // Sorted alphabetically, `added` came before the rewrite it lists
+        // and the model wrote one line and stopped.
+        let s = rewrites::schema();
+        let top: Vec<&String> = s["properties"].as_object().unwrap().keys().collect();
+        assert_eq!(top, ["summary", "summary_added", "rewrites"]);
+        let item: Vec<&String> = s["properties"]["rewrites"]["items"]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect();
+        assert_eq!(item, ["bullet_id", "rewrite", "why", "added"]);
+        let letter = cover_letter::schema();
+        let keys: Vec<&String> = letter["properties"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["paragraphs", "added"]);
     }
 }
