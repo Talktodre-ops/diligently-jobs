@@ -192,8 +192,36 @@ fn word_numbers_in(s: &str) -> Vec<u64> {
     out
 }
 
-/// True when every number in `rewrite` already appears in `source`. The rule
-/// that keeps rewrites from inventing metrics, enforced in code.
+/// What a suggestion claims that its sources do not: the claims the model
+/// listed, then each number it did not list, as the word that carries it
+/// ("40%"). Shown to the candidate as what they will need to back up.
+pub fn added_claims(listed: &[String], source: &str, text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in listed {
+        let c: String = clean(c).chars().take(80).collect();
+        if !c.is_empty() && !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    let have = numbers_in(source);
+    let mut covered: Vec<String> = out.iter().flat_map(|c| numbers_in(c)).collect();
+    for word in text.split_whitespace() {
+        let w = word.trim_matches(|c: char| !c.is_alphanumeric() && c != '%');
+        for n in numbers_in(w) {
+            if !have.contains(&n) && !covered.contains(&n) {
+                covered.push(n);
+                if !out.iter().any(|c| c == w) {
+                    out.push(w.to_string());
+                }
+            }
+        }
+    }
+    out.truncate(8);
+    out
+}
+
+/// True when every number in `rewrite` already appears in `source`. Gap
+/// bullets, built from the candidate's own words, keep to this.
 pub fn invents_no_numbers(source: &str, rewrite: &str) -> bool {
     let have = numbers_in(source);
     numbers_in(rewrite).iter().all(|n| have.contains(n))
@@ -454,5 +482,25 @@ mod tests {
         assert_eq!(bullet_by_id(&doc, "E3.B1"), None);
         assert_eq!(bullet_by_id(&doc, "E0.B1"), None);
         assert_eq!(bullet_by_id(&doc, "nonsense"), None);
+    }
+
+    #[test]
+    fn added_claims_list_what_the_sources_do_not_say() {
+        let src = "Cut reconciliation time by 60% for 3 teams";
+        // The model listed one claim; the unlisted number is found in code.
+        let got = added_claims(
+            &["Kubernetes".to_string(), " ".to_string()],
+            src,
+            "Cut reconciliation time 60% on Kubernetes for 3 teams, saving $40k a year.",
+        );
+        assert_eq!(got, vec!["Kubernetes", "40k"]);
+        // A number the model already listed is not repeated.
+        let got = added_claims(
+            &["40% faster deploys".to_string()],
+            src,
+            "Made deploys 40% faster.",
+        );
+        assert_eq!(got, vec!["40% faster deploys"]);
+        assert!(added_claims(&[], src, "Cut reconciliation time by 60%.").is_empty());
     }
 }

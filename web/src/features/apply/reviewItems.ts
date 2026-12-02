@@ -9,6 +9,8 @@ export type ReviewItem = {
   rewrite: string
   why: string | null
   needsNumber: boolean
+  /** What the suggestion claims that the CV does not. */
+  added: string[]
   /** pending, accepted, kept or edited */
   status: string
   /** The text that is on the tailored CV for this item now. */
@@ -27,6 +29,7 @@ export function reviewItems(data: Rewrites): ReviewItem[] {
       rewrite: data.summary.proposed,
       why: null,
       needsNumber: false,
+      added: data.summary.added ?? [],
       status: data.summary.status,
       chosen: data.summary.status === 'kept' ? (data.summary.original ?? '') : data.summary.proposed,
     })
@@ -40,6 +43,7 @@ export function reviewItems(data: Rewrites): ReviewItem[] {
       rewrite: r.status === 'edited' && r.final_text ? r.final_text : r.rewrite,
       why: r.why,
       needsNumber: r.needs_number,
+      added: r.added ?? [],
       status: r.status,
       chosen: r.status === 'kept' ? r.original : r.status === 'edited' && r.final_text ? r.final_text : r.rewrite,
     })

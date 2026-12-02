@@ -37,9 +37,10 @@ pub fn answer_everything(app: &TestApp) {
     ] }));
     app.ai.answer("rewrites", json!({
         "summary": "Backend engineer with 7 years building reconciliation systems in Go and Rust.",
+        "summary_added": ["Rust"],
         "rewrites": [
-            { "bullet_id": "E1.B1", "rewrite": "Cut claims-style reconciliation time 60% with Go Kafka consumers", "why": "Matches claims reconciliation.", "needs_number": false },
-            { "bullet_id": "E1.B2", "rewrite": "Designed PostgreSQL partitioning for 400M rows to keep queries fast", "why": "Uses the PostgreSQL at scale wording.", "needs_number": true }
+            { "bullet_id": "E1.B1", "rewrite": "Cut claims-style reconciliation time 60% with Go Kafka consumers", "why": "Matches claims reconciliation.", "added": [] },
+            { "bullet_id": "E1.B2", "rewrite": "Designed PostgreSQL partitioning for 400M rows to keep queries fast", "why": "Uses the PostgreSQL at scale wording.", "added": ["queries kept fast"] }
         ]
     }));
     app.web.hits(vec![diligently_api::web::SearchHit {

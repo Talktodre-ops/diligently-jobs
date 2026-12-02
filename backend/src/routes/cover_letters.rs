@@ -27,6 +27,8 @@ pub struct CoverLetter {
     pub r2_docx_key: Option<String>,
     pub tone: String,
     pub generated_at: DateTime<Utc>,
+    /// What the generated letter claims that the CV does not.
+    pub added: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,7 +117,7 @@ pub async fn edit(
 async fn load(state: &AppState, uid: Uuid, id: Uuid) -> Result<CoverLetter, AppError> {
     sqlx::query_as::<_, CoverLetter>(
         r#"
-        select id, application_id, body, sources, doc, r2_pdf_key, r2_docx_key, tone, generated_at
+        select id, application_id, body, sources, doc, r2_pdf_key, r2_docx_key, tone, generated_at, added
         from cover_letters where id = $1 and user_id = $2
         "#,
     )
@@ -134,7 +136,7 @@ pub async fn get_latest(
 ) -> Result<Json<CoverLetter>, AppError> {
     let row = sqlx::query_as::<_, CoverLetter>(
         r#"
-        select id, application_id, body, sources, doc, r2_pdf_key, r2_docx_key, tone, generated_at
+        select id, application_id, body, sources, doc, r2_pdf_key, r2_docx_key, tone, generated_at, added
         from cover_letters
         where application_id = $1 and user_id = $2
         order by generated_at desc

@@ -62,10 +62,10 @@ export function brief(over: Partial<Brief> = {}): Brief {
 
 export function rewrites(over: Partial<Rewrites> = {}): Rewrites {
   return {
-    summary: { original: 'Backend engineer.', proposed: 'Backend engineer for payment systems.', status: 'pending' },
+    summary: { original: 'Backend engineer.', proposed: 'Backend engineer for payment systems.', status: 'pending', added: [] },
     rewrites: [
-      { id: 'r1', bullet_id: 'E1.B1', section: 'Northfold', original: 'Ran on-call.', rewrite: 'Led a 4-person on-call rotation.', why: 'The job asks for on-call leadership.', needs_number: false, status: 'pending', final_text: null },
-      { id: 'r2', bullet_id: 'E1.B2', section: 'Northfold', original: 'Built queues.', rewrite: 'Built Postgres-backed queues.', why: 'Add how many jobs a day.', needs_number: true, status: 'pending', final_text: null },
+      { id: 'r1', bullet_id: 'E1.B1', section: 'Northfold', original: 'Ran on-call.', rewrite: 'Led a 4-person on-call rotation.', why: 'The job asks for on-call leadership.', needs_number: false, added: ['4-person rotation'], status: 'pending', final_text: null },
+      { id: 'r2', bullet_id: 'E1.B2', section: 'Northfold', original: 'Built queues.', rewrite: 'Built Postgres-backed queues.', why: 'Add how many jobs a day.', needs_number: true, added: [], status: 'pending', final_text: null },
     ],
     score: { before: 72, projected: 86, current: 72, rescored: null, decided: 0, pending: 3 },
     ...over,

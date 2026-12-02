@@ -365,8 +365,8 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
         let proposed = res.value["rewrites"].as_array().map_or(0, Vec::len);
         let out =
             rewrites::parse(res.value, &doc).map_err(|e| anyhow!("rewrites rejected: {e}"))?;
-        // Rewrites that break a rule are dropped in parse; say how many, so an
-        // application that comes out unchanged can be explained from the logs.
+        // Rewrites that break a rule are dropped in parse; say how many, and
+        // how many add claims, so a run can be explained from the logs.
         if out.rewrites.is_empty() && out.summary.is_none() {
             tracing::warn!(%app_id, proposed, "rewrites: nothing to suggest for this job");
         } else {
@@ -374,6 +374,7 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
                 %app_id,
                 proposed,
                 kept = out.rewrites.len(),
+                adding = out.rewrites.iter().filter(|r| !r.added.is_empty()).count(),
                 summary = out.summary.is_some(),
                 "rewrites: suggested"
             );
@@ -387,7 +388,7 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
                 .unwrap_or_default();
             sqlx::query(
                 r#"
-                insert into tailored_bullets (application_id, user_id, section, original, rewrite, bullet_id, why, needs_number, position)
+                insert into tailored_bullets (application_id, user_id, section, original, rewrite, bullet_id, why, added, position)
                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 "#,
             )
@@ -398,15 +399,16 @@ async fn rewrite(state: &AppState, uid: Uuid, app_id: Uuid, app: &AppRow) -> any
             .bind(&r.rewrite)
             .bind(&r.bullet_id)
             .bind(&r.why)
-            .bind(r.needs_number)
+            .bind(&r.added)
             .bind(i as i32)
             .execute(&mut *tx)
             .await?;
         }
-        sqlx::query("update applications set tailored_summary = $3 where id = $1 and user_id = $2")
+        sqlx::query("update applications set tailored_summary = $3, summary_added = $4 where id = $1 and user_id = $2")
             .bind(app_id)
             .bind(uid)
             .bind(&out.summary)
+            .bind(&out.summary_added)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -678,7 +680,7 @@ pub async fn write_letter(
         ctx.jd_raw
     );
     let letter = cover_letter::parse(res.value, &sources).map_err(|e| {
-        tracing::warn!(error = %e, "letter rejected by guard");
+        tracing::warn!(error = %e, "letter did not parse");
         AppError::unavailable("ai_failed", "The letter did not come out right. Try again.")
     })?;
     let contact: Vec<String> = [doc.header.email.clone(), doc.header.phone.clone()]
@@ -696,13 +698,14 @@ pub async fn write_letter(
         signoff: Some("Kind regards,".into()),
     };
     let id: Uuid = sqlx::query_scalar(
-        "insert into cover_letters (application_id, user_id, body, doc, tone) values ($1, $2, $3, $4, $5) returning id",
+        "insert into cover_letters (application_id, user_id, body, doc, tone, added) values ($1, $2, $3, $4, $5, $6) returning id",
     )
     .bind(app_id)
     .bind(uid)
     .bind(letter.paragraphs.join("\n\n"))
     .bind(serde_json::to_value(&letter_doc).map_err(anyhow::Error::from)?)
     .bind(tone)
+    .bind(&letter.added)
     .fetch_one(&state.db)
     .await?;
     Ok(id)

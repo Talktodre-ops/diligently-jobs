@@ -39,6 +39,8 @@ export type Letter = {
   r2_pdf_key: string | null
   r2_docx_key: string | null
   generated_at: string
+  /** What the letter claims that the CV does not. */
+  added: string[]
 }
 
 export type FileLinks = {

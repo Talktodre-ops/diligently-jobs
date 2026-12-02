@@ -242,6 +242,8 @@ describe('the CV tab', () => {
     await waitFor(() => expect(where()).toBe(`/applications/${APP}?change=r1`))
     let sheet = screen.getByRole('dialog', { name: 'Northfold · Experience' })
     expect(within(sheet).getByText('Ran on-call.')).toBeInTheDocument()
+    // What the rewrite adds beyond the CV is named, so it can be backed up.
+    expect(within(sheet).getByText(/4-person rotation\. Be ready to back this up\./)).toBeInTheDocument()
     expect(within(sheet).getByText('The job asks for on-call leadership.')).toBeInTheDocument()
     expect(within(sheet).getByText('2 of 3')).toBeInTheDocument()
 
@@ -430,6 +432,8 @@ describe('on desktop', () => {
 
     const list = screen.getByRole('complementary', { name: 'What to look at' })
     const item = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes('Led a 4-person on-call rotation.'))!
+    expect(within(item).getByText('Added to match the job:')).toBeInTheDocument()
+    expect(within(list).getAllByText('Added to match the job:')).toHaveLength(1)
     await userEvent.click(within(item).getByRole('button', { name: 'Looks good' }))
     expect(await within(item).findByText('Using the rewrite')).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ action: 'accept' }])

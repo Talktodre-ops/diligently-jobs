@@ -1,4 +1,5 @@
 import { isApiError } from '../../api/client'
+import { AddedNote } from './AddedNote'
 import { plural } from './format'
 import { decisionWord, type ReviewItem } from './reviewItems'
 import { useDecide } from './useDecide'
@@ -36,6 +37,7 @@ export function ChangesList({ appId, items, onEdit }: Props) {
               </div>
               <p className={kept ? s.text : s.struck}><span className="visually-hidden">Original: </span>{item.original || 'No summary yet'}</p>
               <p className={kept ? s.struck : s.inCv}><span className="visually-hidden">Suggestion: </span>{item.rewrite}</p>
+              {!kept && <AddedNote added={item.added} />}
               <div className={s.actions}>
                 {kept ? (
                   <button type="button" className={s.link} disabled={decide.busy} aria-busy={busy || undefined}

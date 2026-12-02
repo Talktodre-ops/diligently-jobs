@@ -1,3 +1,4 @@
+import { AddedNote } from './AddedNote'
 import { useState } from 'react'
 import { isApiError } from '../../api/client'
 import { Button } from '../../ui/Button'
@@ -93,6 +94,8 @@ export function ChangeSheet({ appId, items, startId, startEditing = false, onClo
           <p className={kept ? s.text : s.inCv}>{item.rewrite}</p>
         )}
       </div>
+
+      {!kept && !editing && <AddedNote added={item.added} />}
 
       {(item.why || item.needsNumber) && !editing && (
         <p className={item.needsNumber ? s.whyNumber : s.why}>

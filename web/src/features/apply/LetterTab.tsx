@@ -8,6 +8,7 @@ import { LetterPanel } from '../documents/LetterPanel'
 import { PdfPages } from '../documents/PdfPages'
 import { Segmented } from '../documents/Segmented'
 import { useRenderedFiles } from '../documents/useRenderedFiles'
+import { AddedNote } from './AddedNote'
 import s from './CvTab.module.css'
 
 type View = 'page' | 'edit'
@@ -45,10 +46,12 @@ export function LetterTab({ id, company }: { id: string; company: string }) {
   const toggle = (
     <Segmented<View> label="How to show your letter" value={view} onChange={setView} options={[{ value: 'page', label: 'Page' }, { value: 'edit', label: 'Edit' }]} />
   )
+  const added = <AddedNote added={letter.data?.added ?? []} what="these" />
   if (view === 'edit') {
     return (
       <div className={s.tab}>
         <div className={s.bar}>{toggle}</div>
+        {added}
         <LetterPanel id={id} company={company} />
       </div>
     )
@@ -95,6 +98,7 @@ export function LetterTab({ id, company }: { id: string; company: string }) {
   return (
     <div className={s.tab}>
       <div className={s.bar}>{toggle}</div>
+      {added}
       {page}
     </div>
   )
